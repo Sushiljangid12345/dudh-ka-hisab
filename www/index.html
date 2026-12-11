@@ -100,24 +100,62 @@
 <body>
 <div class="phone" id="phone">
 
-  <!-- ===== GOOGLE (GMAIL) LOGIN OVERLAY ===== -->
-  <div id="loginOverlay" class="hidden fixed inset-0 z-[1300] bg-[#1266e8] flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-[400px] rounded-3xl p-6 shadow-2xl space-y-5 text-center">
+  <!-- ===== GOOGLE (GMAIL) & MOBILE + PIN LOGIN OVERLAY ===== -->
+  <div id="loginOverlay" class="hidden fixed inset-0 z-[1300] bg-[#1266e8] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-[400px] rounded-3xl p-5 shadow-2xl space-y-4 text-center my-auto">
       <div>
-        <div class="w-16 h-16 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-3xl mx-auto mb-3 shadow-sm"><i class="fa-solid fa-glass-water"></i></div>
-        <div class="font-black text-[22px] text-slate-800 tracking-tight">Dudh ka Hisab</div>
-        <div class="text-[11px] font-bold tracking-[0.18em] text-blue-600 mt-0.5">— HAR DIN —</div>
-        <p class="text-[12.5px] text-slate-500 mt-3 leading-relaxed">Apne Gmail account se login karein taaki aapka saara dairy hisab cloud par safe rahe aur naya mobile lene par turant wapas aa jaye.</p>
+        <div class="w-14 h-14 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2 shadow-sm"><i class="fa-solid fa-glass-water"></i></div>
+        <div class="font-black text-[21px] text-slate-800 tracking-tight">Dudh ka Hisab</div>
+        <div class="text-[10.5px] font-bold tracking-[0.18em] text-blue-600 mt-0.5">— HAR DIN —</div>
+        <p class="text-[12px] text-slate-500 mt-2 leading-relaxed">Mobile Number + PIN ya Gmail se login karein taaki saara hisab cloud par safe rahe.</p>
       </div>
 
-      <button id="btnGoogleSignIn" onclick="signInWithGoogle()" class="w-full bg-white border-2 border-slate-200 hover:border-blue-500 text-slate-800 font-extrabold py-3.5 px-4 rounded-2xl shadow-sm flex items-center justify-center gap-3 text-[14.5px] active:scale-[.98] transition">
+      <!-- Mobile Number + 4-Digit PIN Form -->
+      <form onsubmit="return signInWithMobilePin(event)" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2.5 text-left">
+        <div class="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
+          <i class="fa-solid fa-mobile-screen-button"></i> Mobile Number + 4-Digit PIN
+        </div>
+        <div class="grid grid-cols-[1fr_104px] gap-2">
+          <div>
+            <label class="text-[10px] font-bold text-slate-400">MOBILE NO (10 DIGIT)</label>
+            <input id="loginMobileInp" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" class="w-full mt-0.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-[13.5px] font-bold tracking-wide" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400">4-DIGIT PIN</label>
+            <input id="loginPinInp" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full mt-0.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] font-extrabold text-center tracking-[0.25em]" />
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" onclick="toggleForgotPinBox()" class="text-[11px] font-bold text-blue-600 hover:underline">Forgot PIN?</button>
+        </div>
+        <button type="submit" id="btnMobilePinLogin" class="w-full bg-[#1266e8] hover:bg-blue-700 text-white font-extrabold py-3 rounded-xl text-[13.5px] shadow-md shadow-blue-600/20 active:scale-[.98] transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> Login / Register with Mobile
+        </button>
+
+        <div id="forgotPinBox" class="hidden pt-2.5 mt-2 border-t border-slate-200 space-y-2">
+          <div class="text-[11px] font-extrabold text-amber-700"><i class="fa-solid fa-key mr-1"></i> Reset 4-Digit PIN</div>
+          <input id="resetDairyVerifyInp" type="text" placeholder="Apni Dairy ka naam likhein (Verify ke liye)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-[12.5px] font-semibold" />
+          <div class="grid grid-cols-[1fr_auto] gap-2">
+            <input id="resetNewPinInp" type="tel" inputmode="numeric" maxlength="4" placeholder="Naya 4-Digit PIN" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13px] font-extrabold tracking-widest" />
+            <button type="button" onclick="resetMobilePinWithVerify()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-white font-extrabold text-[12px] active:scale-95">Set PIN</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-slate-200 w-full"></div>
+        <span class="bg-white px-3 text-[10.5px] font-bold text-slate-400 uppercase">OR</span>
+        <div class="border-t border-slate-200 w-full"></div>
+      </div>
+
+      <button id="btnGoogleSignIn" type="button" onclick="signInWithGoogle()" class="w-full bg-white border-2 border-slate-200 hover:border-blue-500 text-slate-800 font-extrabold py-3 px-4 rounded-2xl shadow-sm flex items-center justify-center gap-3 text-[13.5px] active:scale-[.98] transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
         <span>Continue with Google (Gmail)</span>
       </button>
 
-      <div id="loginStatusTxt" class="text-[11.5px] text-blue-600 font-semibold hidden">Connecting to Google...</div>
+      <div id="loginStatusTxt" class="text-[11.5px] text-blue-600 font-semibold hidden">Connecting...</div>
 
-      <button onclick="skipGoogleLogin()" class="w-full text-[12px] font-bold text-slate-400 hover:text-slate-600 py-1.5">
+      <button type="button" onclick="skipGoogleLogin()" class="w-full text-[11.5px] font-bold text-slate-400 hover:text-slate-600 py-1">
         Skip (Use Offline on This Phone Only)
       </button>
     </div>
@@ -339,10 +377,18 @@
         <div id="bulkEntryDateLbl" class="text-[14px] font-extrabold text-slate-800">Today</div>
       </div>
     </div>
-    <label class="relative overflow-hidden text-[12.5px] font-bold text-blue-600 flex items-center gap-1 cursor-pointer bg-blue-50 px-3 py-1.5 rounded-xl active:scale-95">
-      <i class="fa-regular fa-calendar-check"></i> Change
-      <input type="date" id="bulkEntryDateInput" onclick="try{this.showPicker()}catch(e){}" onchange="setBulkEntryDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"/>
-    </label>
+    <div class="flex items-center gap-1.5">
+      <button type="button" onclick="shiftBulkEntryDate(-1)" title="Previous Day" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold flex items-center justify-center active:scale-90">
+        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+      </button>
+      <label class="relative overflow-hidden text-[12.5px] font-bold text-blue-600 flex items-center gap-1 cursor-pointer bg-blue-50 px-3 py-1.5 rounded-xl active:scale-95">
+        <i class="fa-regular fa-calendar-check"></i> Change
+        <input type="date" id="bulkEntryDateInput" onclick="try{this.showPicker()}catch(e){}" onchange="setBulkEntryDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"/>
+      </label>
+      <button type="button" onclick="shiftBulkEntryDate(1)" title="Next Day" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold flex items-center justify-center active:scale-90">
+        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+      </button>
+    </div>
   </div>
 
   <div class="grid grid-cols-2 gap-2.5">
@@ -518,8 +564,13 @@
         </div>
         <span id="cloudSyncBadge" class="text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 shrink-0">Offline</span>
       </div>
-      <div id="cloudLoggedOutBtns">
-        <button onclick="signInWithGoogle()" class="w-full bg-blue-600 text-white font-bold text-[12.5px] py-2.5 rounded-xl shadow-sm"><i class="fa-brands fa-google mr-1.5"></i> Login with Gmail to Sync Data</button>
+      <div id="cloudLoggedOutBtns" class="space-y-2">
+        <button type="button" onclick="openMobilePinLoginOverlay()" class="w-full bg-[#1266e8] text-white font-bold text-[12.5px] py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm">
+          <i class="fa-solid fa-mobile-screen-button"></i> Login with Mobile + 4-Digit PIN
+        </button>
+        <button type="button" onclick="signInWithGoogle()" class="w-full bg-white border border-slate-200 text-slate-700 font-bold text-[12.5px] py-2.5 rounded-xl flex items-center justify-center gap-2">
+          <i class="fa-brands fa-google text-blue-600"></i> Login with Gmail to Sync Data
+        </button>
       </div>
       <div id="cloudLoggedInBtns" class="hidden grid grid-cols-2 gap-2">
         <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync Now</button>
@@ -574,10 +625,18 @@
     </div>
 
     <div class="flex items-center justify-between gap-2 my-3">
-      <div onclick="openEntryDatePicker()" class="flex-1 flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl cursor-pointer">
-        <span class="text-[12px] font-bold text-slate-700"><i class="fa-regular fa-calendar mr-1.5 text-blue-600"></i><span id="bs-date-label">Today</span></span>
-        <input id="bs-date-input" type="date" onchange="setEntryDate()" class="w-5 opacity-0 absolute pointer-events-none"/>
-        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+      <div class="flex-1 flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+        <button type="button" onclick="shiftSingleEntryDate(-1)" title="Previous Day" class="w-7 h-7 rounded-lg bg-white text-slate-700 shadow-xs flex items-center justify-center shrink-0 active:scale-90">
+          <i class="fa-solid fa-chevron-left text-[10px]"></i>
+        </button>
+        <div onclick="openEntryDatePicker()" class="flex-1 flex items-center justify-between px-1.5 py-1 cursor-pointer min-w-0">
+          <span class="text-[11.5px] font-bold text-slate-700 truncate"><i class="fa-regular fa-calendar mr-1 text-blue-600"></i><span id="bs-date-label">Today</span></span>
+          <input id="bs-date-input" type="date" onchange="setEntryDate()" class="w-5 opacity-0 absolute pointer-events-none"/>
+          <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 ml-1 shrink-0"></i>
+        </div>
+        <button type="button" onclick="shiftSingleEntryDate(1)" title="Next Day" class="w-7 h-7 rounded-lg bg-white text-slate-700 shadow-xs flex items-center justify-center shrink-0 active:scale-90">
+          <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        </button>
       </div>
       <button type="button" onclick="toggleEntryHoliday()" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 font-extrabold text-[12px]">
         <i class="fa-solid fa-umbrella-beach mr-1"></i><span id="bs-holiday-badge">Holiday</span>
@@ -1671,13 +1730,43 @@ function renderHolidayListInModal(custId){
   }).join('') : '';
 }
 
-function saveCustomerHoliday(ev){
-  ev.preventDefault();
-  const custId = parseInt($('holCustId').value);
-  const date = $('holDate').value;
-  const reason = $('holReason').value.trim();
-  const shift = document.getElementById('holShiftSelect')?.value || 'ALL';
-  if(!custId || !date || !reason) return false;
+function showHolidayReplaceConfirm(message, onConfirm){
+  const dlgForm = document.querySelector('#holidayDlg form');
+  if(!dlgForm) return;
+  let box = document.getElementById('holInlineConfirmBox');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'holInlineConfirmBox';
+    box.className = 'rounded-2xl bg-amber-50 border-2 border-amber-400 p-3.5 space-y-2.5 shadow-sm';
+    dlgForm.appendChild(box);
+  }
+  box.innerHTML = `
+    <div class="flex items-start gap-2.5">
+      <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base mt-0.5 shrink-0"></i>
+      <div class="text-[12px] text-slate-800 leading-snug">
+        <div class="font-extrabold text-amber-800 mb-0.5">Milk Entry Already Exists</div>
+        <div>${message}</div>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-2 pt-0.5">
+      <button type="button" id="btnCancelHolReplace" class="py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-[12px] active:scale-95">Cancel</button>
+      <button type="button" id="btnConfirmHolReplace" class="py-2 rounded-xl bg-orange-500 text-white font-extrabold text-[12px] shadow active:scale-95">OK, Lagayein</button>
+    </div>
+  `;
+  box.classList.remove('hidden');
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  document.getElementById('btnCancelHolReplace').onclick = () => box.classList.add('hidden');
+  document.getElementById('btnConfirmHolReplace').onclick = () => {
+    box.classList.add('hidden');
+    onConfirm();
+  };
+}
+
+function finalizeCustomerHolidaySave(custId, date, reason, shift, existingEntries){
+  if(existingEntries && existingEntries.length > 0){
+    entries = (entries || []).filter(e => !existingEntries.includes(e));
+  }
   const idx = customerHolidays.findIndex(h=>h.cust==custId && h.date===date && (h.shift||'ALL')===shift);
   if(idx>=0){
     customerHolidays[idx].reason = reason;
@@ -1686,9 +1775,38 @@ function saveCustomerHoliday(ev){
     customerHolidays.push({ id: Date.now(), cust: custId, date, reason, shift });
   }
   persistData();
+  document.getElementById('holInlineConfirmBox')?.classList.add('hidden');
   $('holidayDlg').close();
+  renderDashboard();
   renderCustomers();
-  toast('Holiday save ho gayi!','fa-calendar-xmark');
+  renderBilling();
+  toast(existingEntries && existingEntries.length > 0 ? 'Purani entry hatakar Holiday save ho gayi ✓' : 'Holiday save ho gayi!','fa-calendar-xmark');
+}
+
+function saveCustomerHoliday(ev){
+  ev.preventDefault();
+  const custId = parseInt($('holCustId').value);
+  const date = $('holDate').value;
+  const reason = $('holReason').value.trim();
+  const shift = document.getElementById('holShiftSelect')?.value || 'ALL';
+  if(!custId || !date || !reason) return false;
+
+  const existingEntries = (entries || []).filter(e => {
+    if(String(e.cust) !== String(custId) || e.date !== date) return false;
+    if(shift === 'ALL') return true;
+    return (e.shift || 'AM') === shift;
+  });
+
+  if(existingEntries.length > 0){
+    const shName = shift === 'AM' ? 'Morning' : shift === 'PM' ? 'Evening' : 'Morning & Evening';
+    showHolidayReplaceConfirm(
+      `Is date (<b>${fmtShort(date)}</b>) ki <b>${shName}</b> shift par pehle se milk entry dali hui hai. Holiday lagane par wo entry hat jayegi — kya aap Holiday lagana chahte hain?`,
+      () => finalizeCustomerHolidaySave(custId, date, reason, shift, existingEntries)
+    );
+    return false;
+  }
+
+  finalizeCustomerHolidaySave(custId, date, reason, shift, []);
   return false;
 }
 
@@ -2480,23 +2598,31 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
   if(!c) return;
   const waNum = normalizeWaPhone(c.phone);
 
+  // Close billDlg if open so choice modal is never hidden behind top-layer dialog
+  const billDlg = document.getElementById('billDlg');
+  if(billDlg && billDlg.open) billDlg.close();
+
   let modal = document.getElementById('waPdfChoiceModal');
+  if(modal && modal.tagName !== 'DIALOG'){
+    modal.remove();
+    modal = null;
+  }
   if(!modal){
-    modal = document.createElement('div');
+    modal = document.createElement('dialog');
     modal.id = 'waPdfChoiceModal';
-    modal.className = 'fixed inset-0 z-[1500] bg-black/50 flex items-end sm:items-center justify-center p-3';
+    modal.className = 'rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0 backdrop:bg-black/50';
     document.body.appendChild(modal);
   }
 
   modal.innerHTML = `
-    <div class="bg-white w-full max-w-[380px] rounded-3xl p-5 space-y-3.5 shadow-2xl">
+    <div class="bg-white w-full p-5 space-y-3.5">
       <div class="flex items-center justify-between">
         <div>
           <div class="text-[11px] font-bold text-emerald-600 uppercase">WhatsApp PDF Bill</div>
           <div class="text-[16px] font-extrabold text-slate-800">${c.name}</div>
           <div class="text-[11.5px] text-slate-500">${c.phone ? 'Saved Mobile: ' + c.phone : 'Mobile number save nahi hai'}</div>
         </div>
-        <button type="button" onclick="document.getElementById('waPdfChoiceModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" onclick="document.getElementById('waPdfChoiceModal').close()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <button type="button" id="btnTriggerPdfShare" class="w-full py-3.5 px-4 rounded-2xl bg-[#22c55e] text-white font-extrabold text-[13.5px] flex items-center justify-center gap-2 shadow-md shadow-green-500/25 active:scale-95">
@@ -2512,10 +2638,10 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
     </div>
   `;
 
-  modal.classList.remove('hidden');
+  if(!modal.open) modal.showModal();
 
   document.getElementById('btnTriggerPdfShare').onclick = async function(){
-    modal.classList.add('hidden');
+    modal.close();
     const canvas = buildBillCanvas(custId, periodYM);
     const pdfBase64 = canvasToPdfBase64(canvas);
     const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
@@ -2525,7 +2651,7 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
   const chatBtn = document.getElementById('btnTriggerDirectChat');
   if(chatBtn){
     chatBtn.onclick = function(){
-      modal.classList.add('hidden');
+      modal.close();
       openDirectWhatsAppChat(custId);
     };
   }
@@ -3143,18 +3269,7 @@ function isCustomerOnHoliday(custId, isoDate, shift){
   });
 }
 
-// Wrap existing holiday save to store shift (AM / PM / ALL)
-const _origSaveHoliday = window.saveCustomerHoliday;
-window.saveCustomerHoliday = function(ev){
-  const sh = document.getElementById('holShiftSelect')?.value || 'ALL';
-  const beforeLen = (customerHolidays || []).length;
-  const res = typeof _origSaveHoliday === 'function' ? _origSaveHoliday(ev) : false;
-  if((customerHolidays || []).length > beforeLen){
-    customerHolidays[customerHolidays.length - 1].shift = sh;
-    if(typeof persistData === 'function') persistData();
-  }
-  return res;
-};
+
 
 // Guard single-entry save against shift holiday
 const _origSaveSheetEntry = window.saveSheetEntry;
@@ -3503,9 +3618,238 @@ document.addEventListener('click', function(e){
     box.classList.add('hidden');
   }
 });
+// === 6. QUICK < > DATE STEPPER HELPERS FOR ENTRY SCREENS ===
+function addDaysToISO(isoStr, deltaDays){
+  const parts = String(isoStr || todayISO).split('-').map(Number);
+  const dt = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + deltaDays);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function shiftBulkEntryDate(deltaDays){
+  const cur = (typeof bulkEntryISO !== 'undefined' && bulkEntryISO) ? bulkEntryISO : (document.getElementById('bulkEntryDateInput')?.value || todayISO);
+  const nextISO = addDaysToISO(cur, deltaDays);
+  const inp = document.getElementById('bulkEntryDateInput');
+  if(inp) inp.value = nextISO;
+  if(typeof setBulkEntryDate === 'function') setBulkEntryDate(nextISO);
+}
+
+function shiftSingleEntryDate(deltaDays){
+  const cur = (typeof entryDate !== 'undefined' && entryDate) ? entryDate : (document.getElementById('bs-date-input')?.value || todayISO);
+  const nextISO = addDaysToISO(cur, deltaDays);
+  const inp = document.getElementById('bs-date-input');
+  if(inp) inp.value = nextISO;
+  if(typeof setEntryDate === 'function') setEntryDate();
+}
+// === 7. MOBILE NUMBER + 4-DIGIT PIN LOGIN & CLOUD SYNC (ALONGSIDE GMAIL) ===
+const MOBILE_SESSION_KEY = 'dkh_mobile_session_v1';
+
+function hashPinSimple(mobile, pin){
+  const raw = `DKH_${mobile}_${pin}_SALT2026`;
+  let h = 2166136261;
+  for(let i = 0; i < raw.length; i++){
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 'pin_' + (h >>> 0).toString(16);
+}
+
+function openMobilePinLoginOverlay(){
+  const ov = document.getElementById('loginOverlay');
+  if(ov){
+    ov.classList.remove('hidden');
+    setTimeout(() => document.getElementById('loginMobileInp')?.focus(), 100);
+  }
+}
+
+async function signInWithMobilePin(ev){
+  if(ev) ev.preventDefault();
+  const mobRaw = (document.getElementById('loginMobileInp')?.value || '').replace(/\D/g, '');
+  const mobile = mobRaw.length > 10 ? mobRaw.slice(-10) : mobRaw;
+  const pin = (document.getElementById('loginPinInp')?.value || '').replace(/\D/g, '');
+
+  if(mobile.length !== 10){
+    toast('10-digit Mobile Number bharein','fa-triangle-exclamation');
+    return false;
+  }
+  if(pin.length !== 4){
+    toast('4-digit PIN bharein','fa-triangle-exclamation');
+    return false;
+  }
+  if(!fbDb){
+    toast('Internet / Cloud connection check karein','fa-wifi');
+    return false;
+  }
+
+  const statusEl = document.getElementById('loginStatusTxt');
+  const btn = document.getElementById('btnMobilePinLogin');
+  if(statusEl){ statusEl.textContent = 'Mobile account verify ho raha hai...'; statusEl.classList.remove('hidden'); }
+  if(btn) btn.disabled = true;
+
+  try {
+    const uid = 'mobile_91' + mobile;
+    const pinHash = hashPinSimple(mobile, pin);
+    const docRef = fbDb.collection('users').doc(uid);
+    const snap = await docRef.get();
+
+    if(snap.exists && snap.data() && snap.data().pinHash){
+      if(snap.data().pinHash !== pinHash){
+        if(statusEl) statusEl.classList.add('hidden');
+        if(btn) btn.disabled = false;
+        toast('Galat PIN hai — sahi 4-digit PIN dalein','fa-lock');
+        return false;
+      }
+    } else {
+      // First-time registration for this mobile number
+      await docRef.set({
+        phone: '+91' + mobile,
+        pinHash: pinHash,
+        authType: 'mobile_pin',
+        createdAt: Date.now()
+      }, { merge: true });
+    }
+
+    currentUser = {
+      uid: uid,
+      email: '+91 ' + mobile + ' (Mobile PIN)',
+      phoneNumber: '+91' + mobile,
+      displayName: '+91 ' + mobile,
+      isMobilePin: true
+    };
+    localStorage.setItem(MOBILE_SESSION_KEY, JSON.stringify({ uid, mobile, pinHash }));
+    localStorage.setItem(SKIP_LOGIN_KEY, '1');
+
+    const ov = document.getElementById('loginOverlay');
+    if(ov) ov.classList.add('hidden');
+    if(statusEl) statusEl.classList.add('hidden');
+    if(btn) btn.disabled = false;
+
+    if(typeof updateCloudUI === 'function') updateCloudUI();
+    if(typeof pullFromFirestoreAndMerge === 'function'){
+      await pullFromFirestoreAndMerge();
+    }
+    toast(`Mobile (+91 ${mobile}) se login ho gaya ✓`);
+  } catch(e){
+    console.warn('Mobile PIN login error:', e);
+    if(statusEl) statusEl.classList.add('hidden');
+    if(btn) btn.disabled = false;
+    toast('Login error: ' + (e.message || 'Check internet'));
+  }
+  return false;
+}
+
+// Restore saved Mobile + PIN session automatically on app reopen
+(function restoreMobilePinSession(){
+  try {
+    const savedRaw = localStorage.getItem(MOBILE_SESSION_KEY);
+    if(!savedRaw) return;
+    const sess = JSON.parse(savedRaw);
+    if(sess && sess.uid && sess.mobile && !currentUser){
+      currentUser = {
+        uid: sess.uid,
+        email: '+91 ' + sess.mobile + ' (Mobile PIN)',
+        phoneNumber: '+91' + sess.mobile,
+        displayName: '+91 ' + sess.mobile,
+        isMobilePin: true
+      };
+      setTimeout(async () => {
+        if(typeof updateCloudUI === 'function') updateCloudUI();
+        if(typeof pullFromFirestoreAndMerge === 'function') await pullFromFirestoreAndMerge();
+      }, 400);
+    }
+  } catch(e){}
+})();
+
+// Extend signOutGoogle so Logout works cleanly for both Mobile PIN and Gmail accounts
+const _origSignOutForMobile = window.signOutGoogle;
+window.signOutGoogle = async function(){
+  if(currentUser && currentUser.isMobilePin){
+    if(!confirm('Kya aap Mobile account se logout karna chahte hain?')) return;
+    if(fbDb && typeof pushToFirestore === 'function'){
+      try { await pushToFirestore(false); } catch(e){}
+    }
+    localStorage.removeItem(MOBILE_SESSION_KEY);
+    currentUser = null;
+    if(typeof updateCloudUI === 'function') updateCloudUI();
+    toast('Mobile account se logout ho gaya');
+    return;
+  }
+  if(typeof _origSignOutForMobile === 'function'){
+    await _origSignOutForMobile();
+  }
+};
+// === 8. FORGOT / RESET MOBILE 4-DIGIT PIN ===
+function toggleForgotPinBox(){
+  const box = document.getElementById('forgotPinBox');
+  if(!box) return;
+  box.classList.toggle('hidden');
+  if(!box.classList.contains('hidden')){
+    document.getElementById('resetDairyVerifyInp')?.focus();
+  }
+}
+
+async function resetMobilePinWithVerify(){
+  const mobRaw = (document.getElementById('loginMobileInp')?.value || '').replace(/\D/g, '');
+  const mobile = mobRaw.length > 10 ? mobRaw.slice(-10) : mobRaw;
+  const verifyName = (document.getElementById('resetDairyVerifyInp')?.value || '').trim().toLowerCase();
+  const newPin = (document.getElementById('resetNewPinInp')?.value || '').replace(/\D/g, '');
+
+  if(mobile.length !== 10){
+    toast('Upar pehle 10-digit Mobile Number bharein','fa-triangle-exclamation');
+    return;
+  }
+  if(newPin.length !== 4){
+    toast('Naya 4-digit PIN bharein','fa-triangle-exclamation');
+    return;
+  }
+  if(!fbDb){
+    toast('Internet connection check karein','fa-wifi');
+    return;
+  }
+
+  try {
+    const uid = 'mobile_91' + mobile;
+    const docRef = fbDb.collection('users').doc(uid);
+    const snap = await docRef.get();
+
+    if(!snap.exists){
+      toast('Is mobile number ka koi account nahi mila','fa-circle-info');
+      return;
+    }
+
+    const docData = snap.data() || {};
+    const savedDairyName = (docData.data && docData.data.dairyInfo && docData.data.dairyInfo.name)
+      ? docData.data.dairyInfo.name.trim().toLowerCase()
+      : '';
+
+    if(savedDairyName && verifyName !== savedDairyName){
+      toast('Dairy ka naam match nahi hua — sahi naam likhein','fa-lock');
+      return;
+    }
+
+    const newHash = hashPinSimple(mobile, newPin);
+    await docRef.set({ pinHash: newHash, updatedAt: Date.now() }, { merge: true });
+
+    document.getElementById('loginPinInp').value = newPin;
+    document.getElementById('forgotPinBox').classList.add('hidden');
+    toast('Naya PIN set ho gaya ✓ Ab login ho raha hai...');
+    await signInWithMobilePin(null);
+  } catch(e){
+    toast('PIN reset error: ' + (e.message || 'Check internet'));
+  }
+}
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
 
 
 
