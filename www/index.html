@@ -51,6 +51,29 @@
 <body>
 <div class="phone" id="phone">
 
+  <!-- ===== GOOGLE (GMAIL) LOGIN OVERLAY ===== -->
+  <div id="loginOverlay" class="hidden fixed inset-0 z-[1300] bg-[#1266e8] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[400px] rounded-3xl p-6 shadow-2xl space-y-5 text-center">
+      <div>
+        <div class="w-16 h-16 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-3xl mx-auto mb-3 shadow-sm"><i class="fa-solid fa-glass-water"></i></div>
+        <div class="font-black text-[22px] text-slate-800 tracking-tight">Dudh ka Hisab</div>
+        <div class="text-[11px] font-bold tracking-[0.18em] text-blue-600 mt-0.5">— HAR DIN —</div>
+        <p class="text-[12.5px] text-slate-500 mt-3 leading-relaxed">Apne Gmail account se login karein taaki aapka saara dairy hisab cloud par safe rahe aur naya mobile lene par turant wapas aa jaye.</p>
+      </div>
+
+      <button id="btnGoogleSignIn" onclick="signInWithGoogle()" class="w-full bg-white border-2 border-slate-200 hover:border-blue-500 text-slate-800 font-extrabold py-3.5 px-4 rounded-2xl shadow-sm flex items-center justify-center gap-3 text-[14.5px] active:scale-[.98] transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+        <span>Continue with Google (Gmail)</span>
+      </button>
+
+      <div id="loginStatusTxt" class="text-[11.5px] text-blue-600 font-semibold hidden">Connecting to Google...</div>
+
+      <button onclick="skipGoogleLogin()" class="w-full text-[12px] font-bold text-slate-400 hover:text-slate-600 py-1.5">
+        Skip (Use Offline on This Phone Only)
+      </button>
+    </div>
+  </div>
+
   <!-- ===== FIRST-TIME DAIRY SETUP OVERLAY ===== -->
   <div id="setupOverlay" class="hidden fixed inset-0 z-[1200] bg-[#1266e8] flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-[400px] rounded-3xl p-6 shadow-2xl space-y-4">
@@ -231,7 +254,6 @@
 
   <!-- ===== SCREEN: BILLING (GENERATE BILL + CUSTOMER LIST + TABLE STATEMENT) ===== -->
   <section id="scr-billing" class="screen px-3.5 pt-3.5 space-y-3">
-    <!-- Period Bar -->
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-3.5 flex items-center justify-between gap-2">
       <div>
         <div class="font-extrabold text-[15px] text-slate-800">Billing Overview</div>
@@ -243,7 +265,7 @@
       </div>
     </div>
 
-    <!-- Step 1: Generate Bill Card (shown until generated for selected month) -->
+    <!-- Step 1: Generate Bill Card -->
     <div id="billGenerateCard" class="bg-white rounded-[22px] shadow-sm border border-slate-100 p-5 text-center space-y-4">
       <div class="w-14 h-14 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mx-auto">
         <i class="fa-solid fa-file-invoice-dollar"></i>
@@ -264,7 +286,7 @@
       </button>
     </div>
 
-    <!-- Step 2: Generated Bills List (shown after Generate Bill is clicked) -->
+    <!-- Step 2: Generated Bills List -->
     <div id="billGeneratedSection" class="hidden space-y-3">
       <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4">
         <div class="flex items-center justify-between">
@@ -305,6 +327,24 @@
       </div>
     </div>
 
+    <!-- Google Cloud Account & Sync Card -->
+    <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div class="min-w-0 pr-2">
+          <div class="font-extrabold text-[14px] text-slate-800 flex items-center gap-1.5"><i class="fa-brands fa-google text-blue-600"></i> Google Cloud Backup</div>
+          <div class="text-[11.5px] text-slate-500 truncate mt-0.5" id="cloudAccountLbl">Not signed in (Offline mode)</div>
+        </div>
+        <span id="cloudSyncBadge" class="text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 shrink-0">Offline</span>
+      </div>
+      <div id="cloudLoggedOutBtns">
+        <button onclick="signInWithGoogle()" class="w-full bg-blue-600 text-white font-bold text-[12.5px] py-2.5 rounded-xl shadow-sm"><i class="fa-brands fa-google mr-1.5"></i> Login with Gmail to Sync Data</button>
+      </div>
+      <div id="cloudLoggedInBtns" class="hidden grid grid-cols-2 gap-2">
+        <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync Now</button>
+        <button onclick="signOutGoogle()" class="border border-slate-200 text-slate-600 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-right-from-bracket mr-1"></i> Logout</button>
+      </div>
+    </div>
+
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="flex items-center justify-between">
         <div>
@@ -321,7 +361,7 @@
     </div>
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="font-extrabold text-[14px] text-blue-700"><i class="fa-solid fa-shield-halved mr-1.5"></i> Secure &amp; Reliable</div>
-      <p class="text-[12px] text-slate-500 leading-relaxed">Saara data isi phone me permanent save hota hai (offline-first). Internet band ho tab bhi entry, bill aur report pura kaam karega.</p>
+      <p class="text-[12px] text-slate-500 leading-relaxed">Aapka data phone aur Google Cloud dono par surakshit rehta hai. Internet band ho tab bhi entry, bill aur report pura kaam karega.</p>
       <button onclick="resetAllData()" class="w-full border border-red-200 text-red-600 bg-red-50/50 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-rotate-left mr-1.5"></i> Reset / Clear All Data</button>
     </div>
   </section>
@@ -404,7 +444,7 @@
     <button class="bs-save-btn" onclick="saveSheetEntry()"><i class="fa-solid fa-floppy-disk mr-2"></i> Save Entry</button>
   </div>
 
-  <!-- ===== DIALOG: ADD / EDIT CUSTOMER (WITH MILK PLAN + HELP + SPECIFIC PRICING) ===== -->
+  <!-- ===== DIALOG: ADD / EDIT CUSTOMER ===== -->
   <dialog id="custDlg" class="rounded-3xl p-0 w-[94vw] max-w-[410px] shadow-2xl border-0">
     <form method="dialog" class="p-4 space-y-3 max-h-[90dvh] overflow-y-auto" onsubmit="return saveCustomer(event)">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -435,7 +475,7 @@
         </div>
       </div>
 
-      <!-- Milk Plan Card (Morning & Evening) -->
+      <!-- Milk Plan Card -->
       <div class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="text-[12.5px] font-extrabold text-slate-800 border-l-4 border-blue-600 pl-2">
@@ -447,7 +487,6 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3 divide-x divide-slate-200">
-          <!-- Morning Plan -->
           <div class="space-y-2">
             <div class="text-[12px] font-extrabold text-amber-500 flex items-center gap-1.5"><i class="fa-solid fa-sun"></i> Morning</div>
             <div>
@@ -460,7 +499,6 @@
             </div>
           </div>
 
-          <!-- Evening Plan -->
           <div class="pl-3 space-y-2">
             <div class="text-[12px] font-extrabold text-blue-600 flex items-center gap-1.5"><i class="fa-solid fa-moon"></i> Evening</div>
             <div>
@@ -538,7 +576,7 @@
     </div>
   </dialog>
 
-  <!-- ===== DIALOG: CUSTOMER HOLIDAY & LIST (FROM 3-DOT MENU) ===== -->
+  <!-- ===== DIALOG: CUSTOMER HOLIDAY & LIST ===== -->
   <dialog id="holidayDlg" class="rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0">
     <form method="dialog" class="p-5 space-y-3" onsubmit="return saveCustomerHoliday(event)">
       <div class="flex items-center justify-between">
@@ -599,10 +637,9 @@
     </form>
   </dialog>
 
-  <!-- ===== DIALOG: CUSTOMER GENERATED BILL (TABLE: TILL DATE WISE MILK + AMOUNT + TOTALS) ===== -->
+  <!-- ===== DIALOG: CUSTOMER GENERATED BILL (PRINTABLE RECEIPT + TABLE) ===== -->
   <dialog id="billDlg" class="rounded-3xl p-0 w-[95vw] max-w-[420px] shadow-2xl border-0">
     <div class="p-4 space-y-3 max-h-[88dvh] overflow-y-auto">
-      <!-- Top Header: Customer Name & Mobile No -->
       <div class="bg-[#1266e8] text-white rounded-2xl p-3.5 flex items-start justify-between">
         <div>
           <div class="text-[10.5px] uppercase tracking-wider text-blue-200 font-bold" id="billDairyTitle">Milk Bill Statement</div>
@@ -612,7 +649,6 @@
         <button onclick="document.getElementById('billDlg').close()" class="w-8 h-8 bg-white/15 rounded-full text-white shrink-0"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
-      <!-- Table: Till Date Wise Milk Entry & Amount -->
       <div class="border border-slate-200 rounded-2xl overflow-hidden">
         <table class="w-full text-left border-collapse text-[12px]">
           <thead>
@@ -626,7 +662,6 @@
         </table>
       </div>
 
-      <!-- Bottom Summary: Total Milk & Total Amount -->
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-[13px]">
         <div class="flex justify-between"><span class="text-slate-500 font-semibold" id="billQtyLbl">Total Milk</span><b class="text-slate-800" id="billQty">0 L</b></div>
         <div class="flex justify-between"><span class="text-slate-500 font-semibold">Total Amount</span><b class="text-slate-800" id="billTotalAmt">₹0</b></div>
@@ -634,9 +669,10 @@
         <div class="flex justify-between text-[15px] border-t border-slate-200 pt-2"><span class="font-extrabold text-slate-800">Balance Due</span><b class="text-orange-600" id="billDue">₹0</b></div>
       </div>
 
-      <div class="flex gap-2">
-        <button onclick="receivePayment()" class="flex-1 bg-green-600 text-white font-bold text-[13px] py-3 rounded-xl"><i class="fa-solid fa-indian-rupee-sign mr-1"></i> Mark Paid</button>
-        <button onclick="shareBillWA()" class="flex-1 bg-[#22c55e] text-white font-bold text-[13px] py-3 rounded-xl shadow-md shadow-green-500/25"><i class="fa-brands fa-whatsapp mr-1"></i> Send Bill</button>
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="receivePayment()" class="bg-emerald-600 text-white font-bold text-[12px] py-3 rounded-xl"><i class="fa-solid fa-check mr-1"></i> Mark Paid</button>
+        <button onclick="printCustomerBill()" class="bg-slate-800 text-white font-bold text-[12px] py-3 rounded-xl"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
+        <button onclick="sharePrintableBill()" class="bg-[#22c55e] text-white font-bold text-[12px] py-3 rounded-xl shadow-md shadow-green-500/25"><i class="fa-brands fa-whatsapp mr-1"></i> Send Bill</button>
       </div>
     </div>
   </dialog>
@@ -645,9 +681,37 @@
   <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-[92px] z-[60] bg-slate-900 text-white text-[12.5px] font-semibold px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2 max-w-[88vw] text-center"></div>
 </div>
 
+<!-- Firebase SDKs (Compat v10 for seamless inline HTML usage) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
 <script>
+/* ================= FIREBASE CONFIG ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyAErq3NxnW-NVot048rvYjVeoTsj7aYyE0",
+  authDomain: "dudh-ka-hisab-7080e.firebaseapp.com",
+  projectId: "dudh-ka-hisab-7080e",
+  storageBucket: "dudh-ka-hisab-7080e.firebasestorage.app",
+  messagingSenderId: "555169385011",
+  appId: "1:555169385011:web:be2d810c5f8313fbd13146",
+  measurementId: "G-549N0TNYPZ"
+};
+
+let fbAuth = null;
+let fbDb = null;
+let currentUser = null;
+let syncTimer = null;
+
+try {
+  firebase.initializeApp(firebaseConfig);
+  fbAuth = firebase.auth();
+  fbDb = firebase.firestore();
+} catch(e) { console.warn('Firebase init:', e); }
+
 /* ================= STATE ================= */
 const STORAGE_KEY = 'dudh_ka_hisab_v3';
+const SKIP_LOGIN_KEY = 'dudh_ka_hisab_skip_login';
 const todayISO = new Date().toISOString().slice(0,10);
 let mode = 'loose';
 let billFilter = 'all';
@@ -656,8 +720,8 @@ let billCustId = null;
 let openMenuCustId = null;
 let selectedBillMonth = todayISO.slice(0,7);
 
-let dairyInfo = null; // { name, phone, place, bufRate, cowRate }
-let customers = [];   // 0 default customers
+let dairyInfo = null;
+let customers = [];
 let variants = [
   {id:1, name:'Gold', sub:'Premium Milk', size:'500ml', price:35, color:'text-amber-600 bg-amber-50', icon:'fa-droplet'},
   {id:2, name:'Taaza', sub:'Standard Milk', size:'500ml', price:28, color:'text-green-600 bg-green-50', icon:'fa-droplet'},
@@ -668,36 +732,166 @@ let variants = [
 let entries = [];
 let packetSales = [];
 let payments = {};
-let paymentHistory = []; // { id, cust, date, amount, note }
-let customerHolidays = []; // { id, cust, date, reason }
-let generatedMonths = {}; // { '2026-12': true }
+let paymentHistory = [];
+let customerHolidays = [];
+let generatedMonths = {};
+
+function getSerializableState(){
+  return {
+    dairyInfo, customers, entries, packetSales, payments, paymentHistory, customerHolidays, generatedMonths, mode,
+    updatedAt: Date.now()
+  };
+}
+
+function applyStateObject(saved){
+  if(!saved || typeof saved !== 'object') return;
+  if(saved.dairyInfo && saved.dairyInfo.name) dairyInfo = saved.dairyInfo;
+  if(Array.isArray(saved.customers)) customers = saved.customers;
+  if(Array.isArray(saved.entries)) entries = saved.entries;
+  if(Array.isArray(saved.packetSales)) packetSales = saved.packetSales;
+  if(saved.payments && typeof saved.payments === 'object') payments = saved.payments;
+  if(Array.isArray(saved.paymentHistory)) paymentHistory = saved.paymentHistory;
+  if(Array.isArray(saved.customerHolidays)) customerHolidays = saved.customerHolidays;
+  if(saved.generatedMonths && typeof saved.generatedMonths === 'object') generatedMonths = saved.generatedMonths;
+  if(saved.mode) mode = saved.mode;
+}
 
 function persistData(){
+  const payload = getSerializableState();
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      dairyInfo, customers, entries, packetSales, payments, paymentHistory, customerHolidays, generatedMonths, mode
-    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }catch(e){}
+  scheduleCloudSave();
 }
+
 function loadSavedData(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
     if(!raw) return;
-    const saved = JSON.parse(raw);
-    if(saved.dairyInfo && saved.dairyInfo.name) dairyInfo = saved.dairyInfo;
-    if(Array.isArray(saved.customers)) customers = saved.customers;
-    if(Array.isArray(saved.entries)) entries = saved.entries;
-    if(Array.isArray(saved.packetSales)) packetSales = saved.packetSales;
-    if(saved.payments && typeof saved.payments === 'object') payments = saved.payments;
-    if(Array.isArray(saved.paymentHistory)) paymentHistory = saved.paymentHistory;
-    if(Array.isArray(saved.customerHolidays)) customerHolidays = saved.customerHolidays;
-    if(saved.generatedMonths && typeof saved.generatedMonths === 'object') generatedMonths = saved.generatedMonths;
-    if(saved.mode) mode = saved.mode;
+    applyStateObject(JSON.parse(raw));
   }catch(e){}
 }
+
+/* ================= GOOGLE AUTH & FIRESTORE CLOUD SYNC ================= */
+function updateCloudUI(){
+  const lbl = $('cloudAccountLbl');
+  const badge = $('cloudSyncBadge');
+  const outBtns = $('cloudLoggedOutBtns');
+  const inBtns = $('cloudLoggedInBtns');
+  if(!lbl) return;
+
+  if(currentUser){
+    lbl.textContent = currentUser.email || currentUser.displayName || 'Google Connected';
+    badge.textContent = 'Synced ✓';
+    badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0';
+    outBtns.classList.add('hidden');
+    inBtns.classList.remove('hidden');
+  } else {
+    lbl.textContent = 'Not signed in (Offline mode)';
+    badge.textContent = 'Offline';
+    badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 shrink-0';
+    outBtns.classList.remove('hidden');
+    inBtns.classList.add('hidden');
+  }
+}
+
+async function signInWithGoogle(){
+  if(!fbAuth){ toast('Internet / Firebase unavailable','fa-triangle-exclamation'); return; }
+  const statusEl = $('loginStatusTxt');
+  if(statusEl) statusEl.classList.remove('hidden');
+  try{
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await fbAuth.signInWithPopup(provider);
+  } catch(err){
+    try{
+      const provider = new firebase.auth.GoogleAuthProvider();
+      await fbAuth.signInWithRedirect(provider);
+    } catch(e2){
+      if(statusEl) statusEl.classList.add('hidden');
+      toast('Google Login error: ' + (e2.message || 'Try again'),'fa-triangle-exclamation');
+    }
+  }
+}
+
+function skipGoogleLogin(){
+  localStorage.setItem(SKIP_LOGIN_KEY, '1');
+  $('loginOverlay').classList.add('hidden');
+  checkSetup();
+}
+
+async function signOutGoogle(){
+  if(!fbAuth) return;
+  if(!confirm('Kya aap Gmail account se logout karna chahte hain?')) return;
+  await fbAuth.signOut();
+  currentUser = null;
+  updateCloudUI();
+  toast('Logout ho gaya');
+}
+
+function scheduleCloudSave(){
+  if(!currentUser || !fbDb) return;
+  const badge = $('cloudSyncBadge');
+  if(badge){ badge.textContent = 'Syncing...'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 shrink-0'; }
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(()=> pushToFirestore(false), 800);
+}
+
+async function pushToFirestore(showToastMsg){
+  if(!currentUser || !fbDb) return;
+  try{
+    await fbDb.collection('users').doc(currentUser.uid).set({
+      email: currentUser.email || '',
+      data: getSerializableState()
+    }, { merge: true });
+    const badge = $('cloudSyncBadge');
+    if(badge){ badge.textContent = 'Synced ✓'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0'; }
+    if(showToastMsg) toast('Google Cloud par data sync ho gaya ✓');
+  } catch(e){
+    const badge = $('cloudSyncBadge');
+    if(badge){ badge.textContent = 'Offline Queue'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 shrink-0'; }
+  }
+}
+
+async function pullFromFirestoreAndMerge(){
+  if(!currentUser || !fbDb) return;
+  try{
+    const snap = await fbDb.collection('users').doc(currentUser.uid).get();
+    if(snap.exists && snap.data() && snap.data().data){
+      const cloudData = snap.data().data;
+      const localRaw = localStorage.getItem(STORAGE_KEY);
+      const localData = localRaw ? JSON.parse(localRaw) : null;
+      const localHasData = localData && ((localData.customers && localData.customers.length>0) || (localData.entries && localData.entries.length>0));
+      const cloudHasData = (cloudData.customers && cloudData.customers.length>0) || (cloudData.entries && cloudData.entries.length>0) || (cloudData.dairyInfo && cloudData.dairyInfo.name);
+
+      if(cloudHasData && (!localHasData || (cloudData.updatedAt||0) >= (localData.updatedAt||0))){
+        applyStateObject(cloudData);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getSerializableState()));
+        toast('Purana cloud data restore ho gaya ✓');
+      } else if(localHasData){
+        await pushToFirestore(false);
+      }
+    } else {
+      await pushToFirestore(false);
+    }
+  } catch(e){ console.warn('Cloud pull:', e); }
+
+  checkSetup();
+  applyModeUI();
+  renderDashboard(); renderCustomers(); renderBilling(); renderReports();
+}
+
+function manualCloudSync(){
+  if(!currentUser){ signInWithGoogle(); return; }
+  pushToFirestore(true);
+}
+
 function resetAllData(){
   if(!confirm('Kya aap saara data delete karke fresh dairy hisab shuru karna chahte hain?')) return;
   localStorage.removeItem(STORAGE_KEY);
+  if(currentUser && fbDb){
+    fbDb.collection('users').doc(currentUser.uid).delete().catch(()=>{});
+  }
   location.reload();
 }
 
@@ -806,8 +1000,35 @@ function toggleMode(){
 }
 function shareWhatsApp(msg){
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
-  const text = encodeURIComponent(`🥛 Dudh ka Hisab — ${dName}\n` + msg);
-  window.open('https://wa.me/?text='+text, '_blank');
+  const dPlace = (dairyInfo && dairyInfo.place) ? ` (${dairyInfo.place})` : '';
+  const ym = selectedBillMonth || todayISO.slice(0,7);
+  const periodLbl = fmtMonthYear(ym);
+
+  const activeList = customers.filter(c => c.active);
+  if(!activeList.length){
+    const text = encodeURIComponent(`🥛 *Dudh ka Hisab — ${dName}${dPlace}*\n${msg}`);
+    window.open('https://wa.me/?text=' + text, '_blank');
+    return;
+  }
+
+  let grandSold = 0, grandPaid = 0, grandDue = 0;
+  const lines = activeList.map(c => {
+    const sold = custSold(c.id, ym);
+    const paid = payments[c.id] || 0;
+    const due = custDue(c.id, ym);
+    grandSold += sold; grandPaid += paid; grandDue += due;
+    let qtyTxt = '';
+    if(mode === 'loose'){
+      const t = totalsFor(custMonthList(c.id, ym));
+      qtyTxt = `${num(t.t)} L`;
+    } else {
+      qtyTxt = `${packetSales.filter(p=>p.cust===c.id).reduce((s,p)=>s+p.qty,0)} Pkt`;
+    }
+    return `• *${c.name}* (Card ${c.card}): ${qtyTxt} | Bill ${inr(sold)} | Due *${inr(due)}*`;
+  }).join('\n');
+
+  const fullMsg = `🥛 *Dudh ka Hisab — ${dName}${dPlace}*\nPeriod: *${periodLbl}*\n\n${lines}\n\n—\nTotal Bill: ${inr(grandSold)}\nTotal Paid: ${inr(grandPaid)}\n*Total Pending Due: ${inr(grandDue)}*`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(fullMsg), '_blank');
 }
 
 /* ================= BOTTOM SHEET: ADD ENTRY ================= */
@@ -1268,7 +1489,7 @@ function saveCustomer(ev){
   return false;
 }
 
-/* ================= BILLING (GENERATE STEP + CUSTOMER LIST + TABLE STATEMENT) ================= */
+/* ================= BILLING & PRINTABLE RECEIPT ================= */
 function initBillMonths(){
   const sel = $('billMonthSelect');
   if(!sel) return;
@@ -1367,7 +1588,7 @@ function renderBilling(){
       </button>
       <span class="text-right shrink-0 flex items-center gap-2.5">
         <button onclick="openBill(${c.id}, '${selectedBillMonth}')" class="font-extrabold ${due>0?'text-orange-600':'text-green-600'} text-[14px]">${due>0?inr(due):'Paid ✓'}</button>
-        <button onclick="shareBillWA(${c.id}, '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Bill"><i class="fa-brands fa-whatsapp"></i></button>
+        <button onclick="sharePrintableBill(${c.id}, '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Printable Bill"><i class="fa-brands fa-whatsapp"></i></button>
       </span>
     </div>`;
   }).join('') || `<p class="py-5 text-center text-[12.5px] text-slate-400">Is filter me koi customer nahi hai.</p>`;
@@ -1440,6 +1661,229 @@ function receivePayment(){
   renderBilling(); renderReports(); renderCustomers();
 }
 
+function buildBillCanvas(custId, ym){
+  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
+  const c = custById(custId);
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
+  const dMeta = [dairyInfo?.place, dairyInfo?.phone].filter(Boolean).join(' • ');
+
+  const rows = mode === 'loose'
+    ? custMonthList(custId, periodYM).sort((a,b)=>a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift))
+    : packetSales.filter(p=>p.cust===custId);
+  const hols = customerHolidays.filter(h=>h.cust===custId && h.date.slice(0,7)===periodYM);
+
+  const totalItems = Math.max(1, rows.length + hols.length);
+  const rowH = 44;
+  const headerH = 260;
+  const footerH = 230;
+  const W = 800;
+  const H = headerH + (totalItems * rowH) + footerH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#1266e8';
+  ctx.fillRect(0, 0, W, 130);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px Inter, sans-serif';
+  ctx.fillText(dName, 36, 56);
+
+  ctx.fillStyle = '#dbeafe';
+  ctx.font = '600 20px Inter, sans-serif';
+  ctx.fillText(dMeta || 'Dudh ka Hisab — Milk Bill Receipt', 36, 90);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px Inter, sans-serif';
+  ctx.fillText('BILL STATEMENT', W - 36, 56);
+  ctx.fillStyle = '#bfdbfe';
+  ctx.font = '600 19px Inter, sans-serif';
+  ctx.fillText(fmtMonthYear(periodYM), W - 36, 90);
+  ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(30, 148, W - 60, 86);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(30, 148, W - 60, 86);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 24px Inter, sans-serif';
+  ctx.fillText(`${c.name}  (Card No: ${c.card})`, 48, 186);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '500 19px Inter, sans-serif';
+  ctx.fillText(`Mobile: ${c.phone || 'N/A'}   |   Address: ${c.addr || 'N/A'}`, 48, 218);
+
+  let y = 252;
+  ctx.fillStyle = '#eff6ff';
+  ctx.fillRect(30, y, W - 60, 44);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.font = 'bold 19px Inter, sans-serif';
+  ctx.fillText('Date', 48, y + 29);
+  ctx.fillText('Milk Entry Details', 250, y + 29);
+  ctx.textAlign = 'right';
+  ctx.fillText('Amount', W - 48, y + 29);
+  ctx.textAlign = 'left';
+
+  y += 44;
+  ctx.font = '500 19px Inter, sans-serif';
+
+  if(rows.length === 0 && hols.length === 0){
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('No entries found for this period.', 48, y + 30);
+    y += rowH;
+  } else {
+    rows.forEach((item, idx) => {
+      if(idx % 2 === 1){
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(30, y, W - 60, rowH);
+      }
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.beginPath(); ctx.moveTo(30, y + rowH); ctx.lineTo(W - 30, y + rowH); ctx.stroke();
+
+      if(mode === 'loose'){
+        const desc = [
+          item.buf ? `Buf ${num(item.buf)}L` : '',
+          item.cow ? `Cow ${num(item.cow)}L` : '',
+          item.extra ? `+₹${item.extra}` : ''
+        ].filter(Boolean).join(', ');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(`${fmtShort(item.date)} (${item.shift})`, 48, y + 29);
+        ctx.fillStyle = '#475569';
+        ctx.fillText(desc || '-', 250, y + 29);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText(inr2(entryAmount(item)), W - 48, y + 29);
+        ctx.font = '500 19px Inter, sans-serif';
+        ctx.textAlign = 'left';
+      } else {
+        const v = variantById(item.variant);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(v ? v.name : 'Packet', 48, y + 29);
+        ctx.fillStyle = '#475569';
+        ctx.fillText(`${item.qty} × ₹${v ? v.price : 0}`, 250, y + 29);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText(inr2(packetAmount(item)), W - 48, y + 29);
+        ctx.font = '500 19px Inter, sans-serif';
+        ctx.textAlign = 'left';
+      }
+      y += rowH;
+    });
+
+    hols.forEach(h => {
+      ctx.fillStyle = '#fff7ed';
+      ctx.fillRect(30, y, W - 60, rowH);
+      ctx.fillStyle = '#c2410c';
+      ctx.fillText(fmtShort(h.date), 48, y + 29);
+      ctx.fillText(`Holiday: ${h.reason}`, 250, y + 29);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 19px Inter, sans-serif';
+      ctx.fillText('OFF', W - 48, y + 29);
+      ctx.font = '500 19px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      y += rowH;
+    });
+  }
+
+  y += 16;
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(30, y, W - 60, 165);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeRect(30, y, W - 60, 165);
+
+  const sold = custSold(custId, periodYM);
+  const paid = payments[custId] || 0;
+  const due = custDue(custId, periodYM);
+  const totQtyStr = mode === 'loose'
+    ? `${num(totalsFor(rows).t)} Liters`
+    : `${rows.reduce((s,p)=>s+p.qty,0)} Packets`;
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 20px Inter, sans-serif';
+  ctx.fillText('Total Milk:', 48, y + 36);
+  ctx.textAlign = 'right';
+  ctx.fillText(totQtyStr, W - 48, y + 36);
+  ctx.textAlign = 'left';
+
+  ctx.fillText('Total Bill Amount:', 48, y + 72);
+  ctx.textAlign = 'right';
+  ctx.fillText(inr2(sold), W - 48, y + 72);
+  ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#15803d';
+  ctx.fillText('Paid / Advance:', 48, y + 108);
+  ctx.textAlign = 'right';
+  ctx.fillText(inr2(paid), W - 48, y + 108);
+  ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#ea580c';
+  ctx.font = 'bold 24px Inter, sans-serif';
+  ctx.fillText('Balance Due:', 48, y + 148);
+  ctx.textAlign = 'right';
+  ctx.fillText(inr2(due), W - 48, y + 148);
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+async function sharePrintableBill(custId, ym){
+  const id = custId || billCustId;
+  if(!id) return;
+  const c = custById(id);
+  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
+
+  try{
+    const canvas = buildBillCanvas(id, periodYM);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+    const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${periodYM}.png`;
+    const file = new File([blob], fileName, { type: 'image/png' });
+
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      await navigator.share({
+        files: [file],
+        title: `${c.name} - Milk Bill`,
+        text: `Milk Bill (${fmtMonthYear(periodYM)}) - ${c.name}`
+      });
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName; a.click();
+    toast('Bill image download ho gayi — WhatsApp par attach karke bhejein');
+    shareBillWA(id, periodYM);
+  } catch(err){
+    shareBillWA(id, periodYM);
+  }
+}
+
+function printCustomerBill(){
+  if(!billCustId) return;
+  const canvas = buildBillCanvas(billCustId, selectedBillMonth);
+  const dataUrl = canvas.toDataURL('image/png');
+  const w = window.open('', '_blank');
+  if(!w){
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `Bill_${selectedBillMonth}.png`;
+    a.click();
+    toast('Printable Bill image save ho gayi');
+    return;
+  }
+  w.document.write(`<html><head><title>Print Bill</title><style>body{margin:0;text-align:center}img{max-width:100%;height:auto}</style></head><body><img src="${dataUrl}" onload="window.print();"/></body></html>`);
+  w.document.close();
+}
+
 function billText(custId, ym){
   const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
   const c = custById(custId);
@@ -1473,6 +1917,7 @@ function shareBillWA(custId, ym){
 
 function renderReports(){
   applyDairyHeader();
+  updateCloudUI();
   const prefix = todayISO.slice(0,7);
   let sold=0, liters=0, packets=0;
   if(mode==='loose'){ const t = totalsFor(entries.filter(e=>e.date.slice(0,7)===prefix)); sold=t.a; liters=t.t; }
@@ -1508,9 +1953,31 @@ function exportCSV(){
 /* ================= INIT ================= */
 (function init(){
   loadSavedData();
-  checkSetup();
   applyModeUI();
   renderDashboard(); renderCustomers(); renderBilling(); renderReports();
+
+  if(fbAuth){
+    fbAuth.onAuthStateChanged(async (user) => {
+      const statusEl = $('loginStatusTxt');
+      if(statusEl) statusEl.classList.add('hidden');
+      if(user){
+        currentUser = user;
+        $('loginOverlay').classList.add('hidden');
+        updateCloudUI();
+        await pullFromFirestoreAndMerge();
+      } else {
+        currentUser = null;
+        updateCloudUI();
+        if(!localStorage.getItem(SKIP_LOGIN_KEY) && (!dairyInfo || !dairyInfo.name)){
+          $('loginOverlay').classList.remove('hidden');
+        } else {
+          checkSetup();
+        }
+      }
+    });
+  } else {
+    checkSetup();
+  }
 })();
 </script>
 </body>
