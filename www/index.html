@@ -2357,7 +2357,7 @@ function buildBillCanvas(custId, ym){
           item.extra ? `+₹${item.extra}` : ''
         ].filter(Boolean).join(', ');
         ctx.fillStyle = '#1e293b';
-        ctx.fillText(`${fmtShort(item.date)} (${item.shift})`, 48, y + 29);
+        ctx.fillText(`${fmtShort(item.date)} (${item.shift === 'AM' ? 'Morning' : (item.shift === 'PM' ? 'Evening' : item.shift)})`, 48, y + 29);
         ctx.fillStyle = '#475569';
         ctx.fillText(desc || '-', 250, y + 29);
         ctx.textAlign = 'right';
@@ -4059,6 +4059,7 @@ async function resetMobilePinWithVerify(){
 </script>
 </body>
 </html>
+
 
 
 
