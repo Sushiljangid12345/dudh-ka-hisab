@@ -31,6 +31,7 @@ jobs:
           rm -rf android
           npx cap add android
           npx cap sync android
+          python3 -c "p='android/app/src/main/res/values/strings.xml'; s=open(p).read(); tag='<string name=\"server_client_id\">555169385011-8njjb6p38fnnnu2mc72ss8kis275vn1t.apps.googleusercontent.com</string>'; open(p,'w').write(s.replace('</resources>', '    '+tag+'\n</resources>')) if 'server_client_id' not in s else None"
           python3 -m pip install pillow || true
           python3 -c "import os; from PIL import Image; img=Image.open('icon.png').convert('RGBA'); [os.makedirs(f'android/app/src/main/res/mipmap-{d}', exist_ok=True) or [img.resize((s,s)).save(f'android/app/src/main/res/mipmap-{d}/{n}.png') for n in ('ic_launcher','ic_launcher_round','ic_launcher_foreground')] for d,s in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]]; ad='android/app/src/main/res/mipmap-anydpi-v26'; [os.remove(f'{ad}/{f}') for f in os.listdir(ad)] if os.path.exists(ad) else None" || true
           cd android

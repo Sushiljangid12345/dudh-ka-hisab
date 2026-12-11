@@ -796,8 +796,10 @@ function updateCloudUI(){
 }
 
 const GOOGLE_WEB_CLIENT_ID = "555169385011-8njjb6p38fnnnu2mc72ss8kis275vn1t.apps.googleusercontent.com";
+let socialLoginReady = false;
 
 async function initNativeSocialLogin(){
+  if(socialLoginReady) return;
   try {
     const cap = window.Capacitor;
     if(cap && cap.Plugins && cap.Plugins.SocialLogin){
@@ -807,40 +809,54 @@ async function initNativeSocialLogin(){
           mode: 'online'
         }
       });
+      socialLoginReady = true;
     }
-  } catch(e) { console.warn('SocialLogin init:', e); }
+  } catch(e) {
+    console.warn('SocialLogin init:', e);
+  }
 }
 
 async function signInWithGoogle(){
-  if(!fbAuth){ toast('Internet / Firebase unavailable','fa-triangle-exclamation'); return; }
-  const statusEl = $('loginStatusTxt');
-  if(statusEl){ statusEl.textContent = 'Opening Google Account Picker...'; statusEl.classList.remove('hidden'); }
+  const statusEl = document.getElementById('loginStatusTxt');
+  if(!fbAuth){
+    alert('Firebase load nahi hua. Kripya internet connection check karein.');
+    return;
+  }
+  if(statusEl){
+    statusEl.textContent = 'Google Account khul raha hai...';
+    statusEl.classList.remove('hidden');
+  }
 
   try {
     const cap = window.Capacitor;
-    if(cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.SocialLogin){
+    const socialPlugin = cap && cap.Plugins ? cap.Plugins.SocialLogin : null;
+
+    if(socialPlugin){
       await initNativeSocialLogin();
-      const res = await cap.Plugins.SocialLogin.login({
+      const res = await socialPlugin.login({
         provider: 'google',
-        options: { scopes: ['email', 'profile'] }
+        options: {
+          scopes: ['email', 'profile']
+        }
       });
-      const idToken = res && res.result && res.result.idToken;
-      if(!idToken) throw new Error('Google ID Token nahi mila');
+      const idToken = (res && res.result && res.result.idToken) || (res && res.idToken);
+      if(!idToken){
+        throw new Error('Google ID Token nahi mila: ' + JSON.stringify(res || {}));
+      }
       const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
       await fbAuth.signInWithCredential(credential);
       return;
     }
 
-    // Fallback for desktop web browser
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await fbAuth.signInWithPopup(provider);
   } catch(err){
     if(statusEl) statusEl.classList.add('hidden');
-    toast('Google Login error: ' + (err.message || 'Try again'),'fa-triangle-exclamation');
+    const msg = (err && (err.message || err.errorMessage)) ? (err.message || err.errorMessage) : JSON.stringify(err);
+    alert('Google Login Error:\n' + msg);
   }
 }
-
 function skipGoogleLogin(){
   localStorage.setItem(SKIP_LOGIN_KEY, '1');
   $('loginOverlay').classList.add('hidden');
@@ -1896,19 +1912,85 @@ async function sharePrintableBill(custId, ym){
 
 function printCustomerBill(){
   if(!billCustId) return;
-  const canvas = buildBillCanvas(billCustId, selectedBillMonth);
+  const c = custById(billCustId);
+  const periodYM = selectedBillMonth || todayISO.slice(0,7);
+  const canvas = buildBillCanvas(billCustId, periodYM);
   const dataUrl = canvas.toDataURL('image/png');
-  const w = window.open('', '_blank');
-  if(!w){
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `Bill_${selectedBillMonth}.png`;
-    a.click();
-    toast('Printable Bill image save ho gayi');
-    return;
+  const fileName = `${(c ? c.name : 'Customer').replace(/\s+/g,'_')}_Bill_${periodYM}.png`;
+
+  const dlg = document.getElementById('billDlg');
+  if(dlg && dlg.open) dlg.close();
+
+  let overlay = document.getElementById('printPreviewOverlay');
+  if(!overlay){
+    overlay = document.createElement('div');
+    overlay.id = 'printPreviewOverlay';
+    overlay.className = 'fixed inset-0 z-[1400] bg-slate-100 flex flex-col';
+    document.body.appendChild(overlay);
   }
-  w.document.write(`<html><head><title>Print Bill</title><style>body{margin:0;text-align:center}img{max-width:100%;height:auto}</style></head><body><img src="${dataUrl}" onload="window.print();"/></body></html>`);
-  w.document.close();
+
+  overlay.innerHTML = `
+    <div id="printToolbar" class="bg-slate-900 text-white px-3 py-3 flex items-center justify-between gap-2 shadow-lg shrink-0">
+      <button onclick="closePrintPreview()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1.5">
+        <i class="fa-solid fa-arrow-left"></i> Back
+      </button>
+      <div class="flex items-center gap-2">
+        <button onclick="saveCurrentBillImage()" class="bg-emerald-600 text-white font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-download"></i> Save Image
+        </button>
+        <button onclick="triggerSystemPrint()" class="bg-[#1266e8] text-white font-bold text-[12px] px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-print"></i> Print / PDF
+        </button>
+      </div>
+    </div>
+    <div id="printCanvasWrap" class="flex-1 overflow-y-auto p-3 flex justify-center items-start">
+      <img id="printBillImg" src="${dataUrl}" alt="Milk Bill" class="w-full max-w-[460px] rounded-xl shadow-md bg-white"/>
+    </div>
+  `;
+
+  overlay.dataset.fileName = fileName;
+  overlay.classList.remove('hidden');
+}
+
+function closePrintPreview(){
+  const overlay = document.getElementById('printPreviewOverlay');
+  if(overlay) overlay.classList.add('hidden');
+}
+
+function triggerSystemPrint(){
+  const toolbar = document.getElementById('printToolbar');
+  if(toolbar) toolbar.style.display = 'none';
+  setTimeout(()=>{
+    window.print();
+    setTimeout(()=>{ if(toolbar) toolbar.style.display = 'flex'; }, 500);
+  }, 120);
+}
+
+async function saveCurrentBillImage(){
+  const overlay = document.getElementById('printPreviewOverlay');
+  const img = document.getElementById('printBillImg');
+  if(!overlay || !img) return;
+  const fileName = overlay.dataset.fileName || 'Milk_Bill.png';
+  try{
+    const res = await fetch(img.src);
+    const blob = await res.blob();
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      await navigator.share({ files: [file], title: fileName });
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = img.src;
+    a.download = fileName;
+    a.click();
+    toast('Bill image save ho gayi ✓');
+  } catch(e){
+    const a = document.createElement('a');
+    a.href = img.src;
+    a.download = fileName;
+    a.click();
+    toast('Bill image save ho gayi ✓');
+  }
 }
 
 function billText(custId, ym){
@@ -2009,4 +2091,5 @@ function exportCSV(){
 </script>
 </body>
 </html>
+
 
