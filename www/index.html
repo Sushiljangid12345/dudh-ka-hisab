@@ -2595,11 +2595,19 @@ async function openDirectWhatsAppChat(custId, periodYM){
     `_(Bill PDF phone me save ho gayi hai)_`
   ].filter(Boolean).join('\n');
 
-  const url = `https://wa.me/${waNum}?text=${encodeURIComponent(lines)}`;
-  if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser){
-    window.Capacitor.Plugins.Browser.open({ url });
-  } else {
-    window.open(url, '_blank');
+  const encodedText = encodeURIComponent(lines);
+  const appUrl = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
+  const webUrl = `https://wa.me/${waNum}?text=${encodedText}`;
+
+  try {
+    window.location.href = appUrl;
+    setTimeout(() => {
+      if(document.hasFocus()){
+        window.location.href = webUrl;
+      }
+    }, 900);
+  } catch(e){
+    window.open(webUrl, '_blank');
   }
 }
 
@@ -2807,6 +2815,29 @@ function triggerSystemPrint(){
   }, 150);
 }
 
+function showPrintOverlayNotice(msg){
+  const overlay = document.getElementById('printPreviewOverlay');
+  if(!overlay) { toast(msg); return; }
+  let banner = document.getElementById('printSaveBanner');
+  if(!banner){
+    banner = document.createElement('div');
+    banner.id = 'printSaveBanner';
+    banner.className = 'bg-emerald-600 text-white text-[12.5px] font-bold px-3.5 py-2.5 text-center shadow-md flex items-center justify-center gap-2 shrink-0';
+    const toolbar = document.getElementById('printToolbar');
+    if(toolbar && toolbar.nextSibling){
+      overlay.insertBefore(banner, toolbar.nextSibling);
+    } else {
+      overlay.prepend(banner);
+    }
+  }
+  banner.innerHTML = `<i class="fa-solid fa-circle-check text-base"></i> <span>${msg}</span>`;
+  banner.classList.remove('hidden');
+  clearTimeout(window._printBannerTimer);
+  window._printBannerTimer = setTimeout(() => {
+    banner.classList.add('hidden');
+  }, 4500);
+}
+
 async function saveCurrentBillImage(){
   const overlay = document.getElementById('printPreviewOverlay');
   const img = document.getElementById('printBillImg');
@@ -2820,7 +2851,7 @@ async function saveCurrentBillImage(){
       if(typeof cap.Plugins.Filesystem.requestPermissions === 'function'){
         try { await cap.Plugins.Filesystem.requestPermissions(); } catch(e){}
       }
-      // 1. Try saving directly into public Pictures/DudhKaHisab (shows in phone Gallery)
+      // 1. Try saving directly into public Pictures/DudhKaHisab (Gallery)
       try {
         await cap.Plugins.Filesystem.writeFile({
           path: 'Pictures/DudhKaHisab/' + fileName,
@@ -2828,10 +2859,10 @@ async function saveCurrentBillImage(){
           directory: 'EXTERNAL_STORAGE',
           recursive: true
         });
-        toast(`Image saved in Gallery (Pictures/DudhKaHisab/${fileName}) ✓`);
+        showPrintOverlayNotice(`Image Saved: Pictures/DudhKaHisab/${fileName}`);
         return;
       } catch(e1){
-        // 2. Fallback to Documents/DudhKaHisab (Android 11+ scoped storage compatible)
+        // 2. Fallback to Documents/DudhKaHisab
         try {
           await cap.Plugins.Filesystem.writeFile({
             path: 'DudhKaHisab/' + fileName,
@@ -2839,7 +2870,7 @@ async function saveCurrentBillImage(){
             directory: 'DOCUMENTS',
             recursive: true
           });
-          toast(`Image saved in Documents/DudhKaHisab/${fileName} ✓`);
+          showPrintOverlayNotice(`Image Saved: Documents/DudhKaHisab/${fileName}`);
           return;
         } catch(e2){
           // 3. Last fallback: save in cache & open system Share/Save dialog
@@ -2856,7 +2887,7 @@ async function saveCurrentBillImage(){
               dialogTitle: 'Save Milk Bill Image'
             });
           }
-          toast('Image ready to Save ✓');
+          showPrintOverlayNotice(`Image Ready: ${fileName}`);
           return;
         }
       }
@@ -2869,7 +2900,7 @@ async function saveCurrentBillImage(){
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast('Bill image download ho gayi ✓');
+    showPrintOverlayNotice(`Image Downloaded: ${fileName}`);
   } catch(e){
     alert('Save Image Error: ' + (e && e.message ? e.message : JSON.stringify(e)));
   }
@@ -4028,6 +4059,7 @@ async function resetMobilePinWithVerify(){
 </script>
 </body>
 </html>
+
 
 
 
