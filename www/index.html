@@ -938,7 +938,9 @@ async function initNativeSocialLogin(){
       await cap.Plugins.SocialLogin.initialize({
         google: {
           webClientId: GOOGLE_WEB_CLIENT_ID,
-          mode: 'online'
+          mode: 'online',
+          filterByAuthorizedAccounts: false,
+          autoSelectEnabled: false
         }
       });
       socialLoginReady = true;
@@ -950,10 +952,6 @@ async function initNativeSocialLogin(){
 
 async function signInWithGoogle(){
   const statusEl = document.getElementById('loginStatusTxt');
-  if(!fbAuth){
-    alert('Firebase load nahi hua. Kripya internet connection check karein.');
-    return;
-  }
   if(statusEl){
     statusEl.textContent = 'Google Account khul raha hai...';
     statusEl.classList.remove('hidden');
@@ -969,15 +967,36 @@ async function signInWithGoogle(){
         provider: 'google',
         options: {}
       });
-      const idToken = (res && res.result && res.result.idToken) || (res && res.idToken);
-      if(!idToken){
-        throw new Error('Google ID Token nahi mila: ' + JSON.stringify(res || {}));
+      const resultObj = (res && res.result) ? res.result : (res || {});
+      const idToken = resultObj.idToken;
+      const profile = resultObj.profile || {};
+
+      if(idToken && fbAuth){
+        const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+        await fbAuth.signInWithCredential(credential);
+        return;
       }
-      const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
-      await fbAuth.signInWithCredential(credential);
-      return;
+
+      // Fallback if profile returned without Firebase online token
+      if(profile.email){
+        currentUser = { uid: profile.id || profile.email, email: profile.email, displayName: profile.name || profile.givenName || 'Dairy Owner' };
+        localStorage.setItem(SKIP_LOGIN_KEY, '1');
+        if(typeof updateCloudUI === 'function') updateCloudUI();
+        const gate = document.getElementById('loginGate');
+        if(gate) gate.classList.add('hidden');
+        toast('Logged in as ' + profile.email + ' ✓');
+        return;
+      }
+
+      throw new Error('Google account select nahi hua: ' + JSON.stringify(res || {}));
     }
 
+    // Desktop browser fallback
+    if(!fbAuth){
+      alert('Desktop browser me Google Popup ke liye internet zaroori hai, ya neeche Skip dabayein.');
+      if(statusEl) statusEl.classList.add('hidden');
+      return;
+    }
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await fbAuth.signInWithPopup(provider);
@@ -2467,6 +2486,7 @@ window.persist = function(){
 </script>
 </body>
 </html>
+
 
 
 
