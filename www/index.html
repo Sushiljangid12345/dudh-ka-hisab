@@ -321,6 +321,22 @@
 
 <!-- ===== SCREEN: CUSTOMERS ===== -->
   <section id="scr-customers" class="screen px-3.5 pt-3.5 space-y-3">
+  <div class="bg-[#1266e8] text-white rounded-2xl p-3 shadow-sm flex items-center justify-between">
+    <div>
+      <div class="text-[16px] font-black leading-tight">Customers</div>
+      <div id="custActiveCountLbl" class="text-[11px] text-blue-100 font-semibold">0 active customers</div>
+    </div>
+    <div class="bg-white/15 rounded-xl px-2.5 py-1.5 grid grid-cols-2 gap-3 text-[10.5px]">
+      <div>
+        <div class="text-blue-100 font-semibold"><i class="fa-regular fa-sun mr-1"></i>Morning</div>
+        <div id="custTopAM" class="font-extrabold text-white mt-0.5">B 0L | C 0L</div>
+      </div>
+      <div class="border-l border-white/20 pl-2.5">
+        <div class="text-blue-100 font-semibold"><i class="fa-regular fa-moon mr-1"></i>Evening</div>
+        <div id="custTopPM" class="font-extrabold text-white mt-0.5">B 0L | C 0L</div>
+      </div>
+    </div>
+  </div>
     <div class="bg-[#1266e8] rounded-[20px] p-4 text-white shadow-lg shadow-blue-600/20">
       <div class="flex items-start justify-between gap-2">
         <div><div class="font-extrabold text-[17px] leading-tight">Manage All Your Customers,<br>Every Milk Entry, Every Day!</div><div class="text-[11px] text-blue-100 mt-1" id="custCountLbl">0 active customers</div></div>
@@ -949,7 +965,10 @@ async function signInWithGoogle(){
 
     if(socialPlugin){
       await initNativeSocialLogin();
-      const res = await socialPlugin.login({ provider: 'google', options: {} });
+      const res = await socialPlugin.login({
+        provider: 'google',
+        options: {}
+      });
       const idToken = (res && res.result && res.result.idToken) || (res && res.idToken);
       if(!idToken){
         throw new Error('Google ID Token nahi mila: ' + JSON.stringify(res || {}));
@@ -2197,27 +2216,34 @@ function applyCustomOverviewDate(val){
 
 function updateMonthSalesCards(){
   try {
-    const curYM = todayISO.slice(0,7);
-    const d = new Date(todayISO + 'T00:00:00');
-    d.setMonth(d.getMonth() - 1);
-    const prevYM = d.toISOString().slice(0,7);
+    const now = new Date();
+    const localToday = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    const curYM = localToday.slice(0,7);
+    const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevYM = prevD.getFullYear() + '-' + String(prevD.getMonth()+1).padStart(2,'0');
+
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const setTxt = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+    setTxt('curMonthName', monthNames[now.getMonth()] + ' ' + now.getFullYear());
+    setTxt('prevMonthName', monthNames[prevD.getMonth()] + ' ' + prevD.getFullYear());
 
     const calcYM = (ym) => {
       let buf = 0, cow = 0, milkAmt = 0, otherAmt = 0;
       (entries || []).forEach(e => {
-        const dt = e.date || e.entryDate || '';
+        const dt = String(e.date || e.entryDate || localToday);
         if(dt.startsWith(ym)){
-          const q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
-          const r = Number(e.rate ?? 70);
-          const amt = Number(e.amount ?? e.total ?? (q * r));
+          let q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
+          if(!q && e.ml) q = Number(e.ml) / 1000;
+          const r = Number(e.rate ?? e.price ?? 70);
+          const amt = Number(e.amount ?? e.total ?? e.cost ?? (q * r));
           const tp = String(e.type || e.milkType || 'Buffalo').toLowerCase();
           if(tp.includes('cow') || tp === 'c') cow += q; else buf += q;
           milkAmt += amt;
-          otherAmt += Number(e.extra ?? e.other ?? 0);
+          otherAmt += Number(e.extra ?? e.other ?? e.otherAmount ?? 0);
         }
       });
       (packetSales || []).forEach(ps => {
-        if((ps.date || '').startsWith(ym)){
+        if(String(ps.date || '').startsWith(ym)){
           otherAmt += Number(ps.amount ?? ps.total ?? 0);
         }
       });
@@ -2226,9 +2252,8 @@ function updateMonthSalesCards(){
 
     const c = calcYM(curYM);
     const p = calcYM(prevYM);
-    const dayNum = Math.max(1, Number(todayISO.slice(8,10)));
+    const dayNum = Math.max(1, now.getDate());
 
-    const setTxt = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
     setTxt('curMonthTotalAmt', '₹' + c.totalAmt.toFixed(2));
     setTxt('curMonthBuf', c.buf.toFixed(1) + ' L');
     setTxt('curMonthCow', c.cow.toFixed(1) + ' L');
@@ -2244,6 +2269,21 @@ function updateMonthSalesCards(){
     setTxt('prevMonthMilkSales', '₹' + p.milkAmt.toFixed(2));
     setTxt('prevMonthOther', '₹' + p.otherAmt.toFixed(2));
     setTxt('prevMonthAvg', '₹' + (p.totalAmt / 30).toFixed(2));
+
+    let amB = 0, amC = 0, pmB = 0, pmC = 0;
+    (entries || []).forEach(e => {
+      if(String(e.date || e.entryDate || '') === localToday){
+        let q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
+        if(!q && e.ml) q = Number(e.ml) / 1000;
+        const isCow = String(e.type || e.milkType || '').toLowerCase().includes('cow');
+        const isPM = String(e.shift || 'AM').toUpperCase() === 'PM';
+        if(isPM){ if(isCow) pmC += q; else pmB += q; }
+        else { if(isCow) amC += q; else amB += q; }
+      }
+    });
+    setTxt('custActiveCountLbl', (customers || []).length + ' active customers');
+    setTxt('custTopAM', `B ${amB}L | C ${amC}L`);
+    setTxt('custTopPM', `B ${pmB}L | C ${pmC}L`);
   } catch(e){}
 }
 function setBulkEntryDate(val){
@@ -2417,9 +2457,16 @@ window.renderAll = function(){
   updateMonthSalesCards();
 };
 setTimeout(updateMonthSalesCards, 400);
+const _origPersist = window.persist;
+window.persist = function(){
+  if(typeof _origPersist === 'function') _origPersist();
+  updateMonthSalesCards();
+};
 </script>
 </body>
 </html>
+
+
 
 
 
