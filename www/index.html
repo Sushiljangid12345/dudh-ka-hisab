@@ -47,6 +47,55 @@
   .total-row{display:flex;justify-content:space-between;padding:10px 12px;border-radius:12px;border:1px solid #e2e8f0;background:#fff}
   .bs-save-btn{background:#22c55e;color:#fff;border:none;padding:15px;border-radius:14px;font-weight:700;font-size:17px;cursor:pointer;box-shadow:0 4px 14px rgba(34,197,94,.3);text-align:center}
 </style>
+<style id="cleanSinglePagePrintCss">
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body > *:not(#printPreviewOverlay) {
+    display: none !important;
+  }
+  #printPreviewOverlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  #printToolbar {
+    display: none !important;
+  }
+  #printCanvasWrap {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    text-align: center !important;
+  }
+  #printBillImg {
+    display: block !important;
+    margin: 0 auto !important;
+    width: auto !important;
+    max-width: 100% !important;
+    max-height: 275mm !important;
+    object-fit: contain !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+}
+</style>
 </head>
 <body>
 <div class="phone" id="phone">
@@ -290,9 +339,9 @@
         <div id="bulkEntryDateLbl" class="text-[14px] font-extrabold text-slate-800">Today</div>
       </div>
     </div>
-    <label class="text-[12.5px] font-bold text-blue-600 flex items-center gap-1 cursor-pointer bg-blue-50 px-3 py-1.5 rounded-xl">
+    <label class="relative overflow-hidden text-[12.5px] font-bold text-blue-600 flex items-center gap-1 cursor-pointer bg-blue-50 px-3 py-1.5 rounded-xl active:scale-95">
       <i class="fa-regular fa-calendar-check"></i> Change
-      <input type="date" id="bulkEntryDateInput" onchange="setBulkEntryDate(this.value)" class="w-0 h-0 opacity-0"/>
+      <input type="date" id="bulkEntryDateInput" onclick="try{this.showPicker()}catch(e){}" onchange="setBulkEntryDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"/>
     </label>
   </div>
 
@@ -510,56 +559,120 @@
   <!-- ===== ADD ENTRY BOTTOM SHEET ===== -->
   <div id="sheetBackdrop" class="bs-backdrop" onclick="closeSheet()"></div>
   <div id="entrySheet" class="bs-sheet">
-  <div class="bs-head flex items-center justify-between">
-    <div>
-      <div class="text-[11px] font-bold text-blue-600 uppercase">Edit Milk Entry</div>
-      <div id="bs-cust-name" class="text-[16px] font-extrabold text-slate-800">Customer</div>
+    <div class="bs-head flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex flex-col items-center justify-center font-extrabold leading-tight">
+          <span class="text-[9px] uppercase">Card</span>
+          <span id="bs-card-no" class="text-[14px]">1</span>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-blue-600 uppercase">Add Milk Entry</div>
+          <div id="bs-card-name" class="text-[16px] font-extrabold text-slate-800">Customer</div>
+        </div>
+      </div>
+      <button class="bs-close" onclick="closeSheet()"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <button class="bs-close" onclick="closeSheet()"><i class="fa-solid fa-xmark"></i></button>
+
+    <div class="flex items-center justify-between gap-2 my-3">
+      <div onclick="openEntryDatePicker()" class="flex-1 flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl cursor-pointer">
+        <span class="text-[12px] font-bold text-slate-700"><i class="fa-regular fa-calendar mr-1.5 text-blue-600"></i><span id="bs-date-label">Today</span></span>
+        <input id="bs-date-input" type="date" onchange="setEntryDate()" class="w-5 opacity-0 absolute pointer-events-none"/>
+        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+      </div>
+      <button type="button" onclick="toggleEntryHoliday()" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 font-extrabold text-[12px]">
+        <i class="fa-solid fa-umbrella-beach mr-1"></i><span id="bs-holiday-badge">Holiday</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 my-2.5">
+      <button id="bs-shift-am" type="button" class="bs-shift-btn active" onclick="setEntryShift('AM')"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
+      <button id="bs-shift-pm" type="button" class="bs-shift-btn" onclick="setEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5 my-3">
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+        <div class="flex justify-between items-center text-[11px] font-bold text-slate-500">
+          <span>Buffalo (L)</span>
+          <span>₹<span id="bs-buffalo-rate">0</span>/L</span>
+        </div>
+        <input id="bs-buffalo-qty" type="number" step="0.5" min="0" placeholder="0.0" oninput="calcEntryTotal()" class="w-full mt-1 p-2 rounded-xl border border-slate-200 bg-white font-extrabold text-[15px] text-slate-800"/>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+        <div class="flex justify-between items-center text-[11px] font-bold text-slate-500">
+          <span>Cow (L)</span>
+          <span>₹<span id="bs-cow-rate">0</span>/L</span>
+        </div>
+        <input id="bs-cow-qty" type="number" step="0.5" min="0" placeholder="0.0" oninput="calcEntryTotal()" class="w-full mt-1 p-2 rounded-xl border border-slate-200 bg-white font-extrabold text-[15px] text-slate-800"/>
+      </div>
+    </div>
+
+    <div class="mb-2.5">
+      <button type="button" onclick="toggleExtraField()" class="text-[12px] font-bold text-blue-600">+ Add Extra Amount (₹)</button>
+      <div id="bs-extra-row" class="hidden mt-1.5">
+        <input id="bs-extra-amt" type="number" step="1" min="0" placeholder="Extra ₹ (e.g. Dahi, Ghee)" oninput="calcEntryTotal()" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[13.5px]"/>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between bg-blue-50 border border-blue-100 rounded-2xl px-3.5 py-2.5 mb-3">
+      <span class="text-[12.5px] font-bold text-slate-600">Total Amount</span>
+      <span id="bs-total" class="text-[17px] font-extrabold text-blue-700">₹0.00</span>
+    </div>
+
+    <button type="button" onclick="saveSheetEntry()" class="w-full bg-blue-600 text-white font-extrabold text-[14px] py-3 rounded-2xl shadow-lg shadow-blue-600/25">Save Entry</button>
   </div>
 
-  <div class="grid grid-cols-2 gap-2 my-3">
-    <button id="bs-shift-am" class="bs-shift-btn active" onclick="switchEditEntryShift('AM')"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
-    <button id="bs-shift-pm" class="bs-shift-btn" onclick="switchEditEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
-  </div>
-
-  <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-64 overflow-y-auto">
-    <table class="w-full text-left border-collapse text-[12px]">
-      <thead class="bg-slate-100 text-slate-600 font-extrabold">
-        <tr>
-          <th class="py-2 px-3">Date</th>
-          <th class="py-2 px-2">Milk</th>
-          <th class="py-2 px-2 text-right">Amount</th>
-          <th class="py-2 px-3 text-center">Edit</th>
-        </tr>
-      </thead>
-      <tbody id="editEntryTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
-    </table>
-  </div>
-
-  <!-- Inline Mini Editor when Pen icon is clicked -->
-  <div id="inlineEntryEditor" class="hidden mt-3 bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2.5">
-    <div class="flex items-center justify-between">
-      <span id="editRowDateLbl" class="text-[12.5px] font-extrabold text-blue-800">Editing Date</span>
-      <button type="button" onclick="document.getElementById('inlineEntryEditor').classList.add('hidden')" class="text-xs font-bold text-slate-400">Cancel</button>
+  <!-- ===== EDIT MILK ENTRY BOTTOM SHEET ===== -->
+  <div id="editEntrySheet" class="bs-sheet">
+    <div class="bs-head flex items-center justify-between">
+      <div>
+        <div class="text-[11px] font-bold text-blue-600 uppercase">Edit Milk Entry</div>
+        <div id="bs-cust-name" class="text-[16px] font-extrabold text-slate-800">Customer</div>
+      </div>
+      <button class="bs-close" onclick="closeSheet()"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div class="grid grid-cols-3 gap-2">
-      <div>
-        <label class="text-[10px] font-bold text-slate-500">Buffalo (L)</label>
-        <input id="editRowBuf" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
-      </div>
-      <div>
-        <label class="text-[10px] font-bold text-slate-500">Cow (L)</label>
-        <input id="editRowCow" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
-      </div>
-      <div>
-        <label class="text-[10px] font-bold text-slate-500">Extra (₹)</label>
-        <input id="editRowExtra" type="number" step="1" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
-      </div>
+
+    <div class="grid grid-cols-2 gap-2 my-3">
+      <button id="bs-edit-shift-am" type="button" class="bs-shift-btn active" onclick="switchEditEntryShift('AM')"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
+      <button id="bs-edit-shift-pm" type="button" class="bs-shift-btn" onclick="switchEditEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
     </div>
-    <button type="button" onclick="saveEditedHistoryRow()" class="w-full bg-[#1266e8] text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow">Update Entry</button>
+
+    <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-64 overflow-y-auto">
+      <table class="w-full text-left border-collapse text-[12px]">
+        <thead class="bg-slate-100 text-slate-600 font-extrabold">
+          <tr>
+            <th class="py-2 px-3">Date</th>
+            <th class="py-2 px-2">Milk</th>
+            <th class="py-2 px-2 text-right">Amount</th>
+            <th class="py-2 px-3 text-center">Edit</th>
+          </tr>
+        </thead>
+        <tbody id="editEntryTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+      </table>
+    </div>
+
+    <!-- Inline Mini Editor when Pen icon is clicked -->
+    <div id="inlineEntryEditor" class="hidden mt-3 bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span id="editRowDateLbl" class="text-[12.5px] font-extrabold text-blue-800">Editing Date</span>
+        <button type="button" onclick="document.getElementById('inlineEntryEditor').classList.add('hidden')" class="text-xs font-bold text-slate-400">Cancel</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Buffalo (L)</label>
+          <input id="editRowBuf" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Cow (L)</label>
+          <input id="editRowCow" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Extra (₹)</label>
+          <input id="editRowExtra" type="number" step="1" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+        </div>
+      </div>
+      <button type="button" onclick="saveEditedHistoryRow()" class="w-full bg-[#1266e8] text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow">Update Entry</button>
+    </div>
   </div>
-</div>
 <!-- ===== DIALOG: ADD / EDIT CUSTOMER ===== -->
   <dialog id="custDlg" class="rounded-3xl p-0 w-[94vw] max-w-[410px] shadow-2xl border-0">
     <form method="dialog" class="p-4 space-y-3 max-h-[90dvh] overflow-y-auto" onsubmit="return saveCustomer(event)">
@@ -574,9 +687,15 @@
           <label class="text-[10.5px] font-bold text-slate-400">CARD NO *</label>
           <input id="fCard" required type="text" placeholder="1" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-bold text-center">
         </div>
-        <div>
-          <label class="text-[10.5px] font-bold text-slate-400">CUSTOMER NAME *</label>
-          <input id="fName" required type="text" placeholder="Customer name" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+                <div class="relative">
+          <div class="flex items-center justify-between">
+            <label class="text-[10.5px] font-bold text-slate-400">CUSTOMER NAME *</label>
+            <button type="button" onclick="pickCustomerFromPhonebook()" class="text-[10.5px] font-extrabold text-blue-600 flex items-center gap-1">
+              <i class="fa-solid fa-address-book"></i> Contacts
+            </button>
+          </div>
+          <input id="fName" required type="text" autocomplete="off" oninput="onCustomerNameInputFilter(this.value)" onfocus="onCustomerNameInputFilter(this.value)" placeholder="Customer name" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+          <div id="contactSuggestBox" class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-44 overflow-y-auto divide-y divide-slate-100"></div>
         </div>
       </div>
 
@@ -708,6 +827,21 @@
         <input id="holDate" required type="date" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
       </div>
       <div>
+        <label class="text-[11px] font-bold text-slate-400">HOLIDAY SHIFT *</label>
+        <input type="hidden" id="holShiftSelect" value="ALL">
+        <div class="grid grid-cols-3 gap-1.5 mt-1">
+          <button type="button" id="holBtnAM" onclick="setHolidayShiftChoice('AM')" class="py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-[11.5px] transition">
+            <i class="fa-solid fa-sun text-amber-500 mr-0.5"></i> Morning
+          </button>
+          <button type="button" id="holBtnPM" onclick="setHolidayShiftChoice('PM')" class="py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-[11.5px] transition">
+            <i class="fa-solid fa-moon text-indigo-400 mr-0.5"></i> Evening
+          </button>
+          <button type="button" id="holBtnALL" onclick="setHolidayShiftChoice('ALL')" class="py-2 px-1 rounded-xl border-2 border-orange-500 bg-orange-50 text-orange-700 font-extrabold text-[11.5px] transition">
+            Both Shifts
+          </button>
+        </div>
+      </div>
+      <div>
         <label class="text-[11px] font-bold text-slate-400">REASON *</label>
         <input id="holReason" required type="text" placeholder="e.g. Out of station / Milk not needed" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
       </div>
@@ -794,7 +928,7 @@
       </div>
 
       <div class="grid grid-cols-3 gap-2">
-        <button onclick="receivePayment()" class="bg-emerald-600 text-white font-bold text-[12px] py-3 rounded-xl"><i class="fa-solid fa-check mr-1"></i> Mark Paid</button>
+        <button id="btnBillPaidToggle" onclick="toggleBillPaidStatus()" class="bg-emerald-600 text-white font-bold text-[12px] py-3 rounded-xl"><i class="fa-solid fa-check mr-1"></i> Mark Paid</button>
         <button onclick="printCustomerBill()" class="bg-slate-800 text-white font-bold text-[12px] py-3 rounded-xl"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
         <button onclick="sharePrintableBill()" class="bg-[#22c55e] text-white font-bold text-[12px] py-3 rounded-xl shadow-md shadow-green-500/25"><i class="fa-brands fa-whatsapp mr-1"></i> Send Bill</button>
       </div>
@@ -1028,49 +1162,79 @@ function scheduleCloudSave(){
   syncTimer = setTimeout(()=> pushToFirestore(false), 800);
 }
 
+window._cloudPullCompleted = false;
+
 async function pushToFirestore(showToastMsg){
   if(!currentUser || !fbDb) return;
+  const state = getSerializableState();
+  const hasAnyData = (state.customers && state.customers.length > 0) || (state.entries && state.entries.length > 0) || (state.dairyInfo && state.dairyInfo.name);
+  if(!window._cloudPullCompleted && !hasAnyData){
+    return; // Never overwrite cloud backup with empty state before initial pull
+  }
   try{
     await fbDb.collection('users').doc(currentUser.uid).set({
-      email: currentUser.email || '',
-      data: getSerializableState()
+      email: (currentUser.email || '').toLowerCase(),
+      updatedAt: Date.now(),
+      data: state
     }, { merge: true });
     const badge = $('cloudSyncBadge');
     if(badge){ badge.textContent = 'Synced ✓'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0'; }
     if(showToastMsg) toast('Google Cloud par data sync ho gaya ✓');
   } catch(e){
+    console.warn('Cloud push error:', e);
     const badge = $('cloudSyncBadge');
-    if(badge){ badge.textContent = 'Offline Queue'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 shrink-0'; }
+    if(badge){ badge.textContent = 'Cloud Error'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700 shrink-0'; }
+    if(showToastMsg) toast('Cloud sync error: ' + (e.message || 'Check internet'));
   }
 }
 
 async function pullFromFirestoreAndMerge(){
   if(!currentUser || !fbDb) return;
   try{
-    const snap = await fbDb.collection('users').doc(currentUser.uid).get();
-    if(snap.exists && snap.data() && snap.data().data){
-      const cloudData = snap.data().data;
-      const localRaw = localStorage.getItem(STORAGE_KEY);
-      const localData = localRaw ? JSON.parse(localRaw) : null;
-      const localHasData = localData && ((localData.customers && localData.customers.length>0) || (localData.entries && localData.entries.length>0));
-      const cloudHasData = (cloudData.customers && cloudData.customers.length>0) || (cloudData.entries && cloudData.entries.length>0) || (cloudData.dairyInfo && cloudData.dairyInfo.name);
+    let snap = await fbDb.collection('users').doc(currentUser.uid).get();
+    let cloudData = (snap.exists && snap.data() && snap.data().data) ? snap.data().data : null;
 
-      if(cloudHasData && (!localHasData || (cloudData.updatedAt||0) >= (localData.updatedAt||0))){
-        applyStateObject(cloudData);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(getSerializableState()));
-        toast('Purana cloud data restore ho gaya ✓');
-      } else if(localHasData){
-        await pushToFirestore(false);
-      }
-    } else {
+    // Fallback: if UID doc has no data, search by same Gmail email
+    const userEmail = (currentUser.email || '').toLowerCase();
+    if((!cloudData || (!(cloudData.customers||[]).length && !(cloudData.entries||[]).length)) && userEmail){
+      const qSnap = await fbDb.collection('users').where('email', '==', userEmail).limit(5).get();
+      qSnap.forEach(doc => {
+        const d = doc.data() && doc.data().data;
+        if(d && ((d.customers && d.customers.length > 0) || (d.entries && d.entries.length > 0))){
+          if(!cloudData || (d.updatedAt || 0) >= (cloudData.updatedAt || 0)){
+            cloudData = d;
+          }
+        }
+      });
+    }
+
+    const localRaw = localStorage.getItem(STORAGE_KEY);
+    const localData = localRaw ? JSON.parse(localRaw) : null;
+    const localHasData = localData && ((localData.customers && localData.customers.length>0) || (localData.entries && localData.entries.length>0));
+    const cloudHasData = cloudData && ((cloudData.customers && cloudData.customers.length>0) || (cloudData.entries && cloudData.entries.length>0) || (cloudData.dairyInfo && cloudData.dairyInfo.name));
+
+    window._cloudPullCompleted = true;
+
+    if(cloudHasData && (!localHasData || (cloudData.updatedAt||0) >= (localData.updatedAt||0))){
+      applyStateObject(cloudData);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(getSerializableState()));
+      const badge = $('cloudSyncBadge');
+      if(badge){ badge.textContent = 'Synced ✓'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0'; }
+      toast('Purana cloud data restore ho gaya ✓');
+    } else if(localHasData){
       await pushToFirestore(false);
     }
-  } catch(e){ console.warn('Cloud pull:', e); }
+  } catch(e){
+    console.warn('Cloud pull error:', e);
+    window._cloudPullCompleted = true;
+    toast('Cloud restore error: ' + (e.message || 'Check Firestore rules'));
+  }
 
   checkSetup();
   applyModeUI();
   renderDashboard(); renderCustomers(); renderBilling(); renderReports();
 }
+window.pullFromFirestore = pullFromFirestoreAndMerge;
 
 function manualCloudSync(){
   if(!currentUser){ signInWithGoogle(); return; }
@@ -1190,37 +1354,75 @@ function toggleMode(){
   go('dashboard'); renderDashboard(); renderCustomers(); renderBilling(); renderReports();
   toast(mode==='loose' ? 'Loose Milk mode — Cow & Buffalo' : 'Packed Milk mode — har variant manage karein');
 }
-function shareWhatsApp(msg){
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
-  const dPlace = (dairyInfo && dairyInfo.place) ? ` (${dairyInfo.place})` : '';
+async function shareWhatsApp(msg){
   const ym = selectedBillMonth || todayISO.slice(0,7);
   const periodLbl = fmtMonthYear(ym);
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
+  const activeList = (customers || []).filter(c => c.active);
 
-  const activeList = customers.filter(c => c.active);
-  if(!activeList.length){
-    const text = encodeURIComponent(`🥛 *Dudh ka Hisab — ${dName}${dPlace}*\n${msg}`);
-    window.open('https://wa.me/?text=' + text, '_blank');
-    return;
-  }
+  const rowH = 38;
+  const headerH = 150;
+  const footerH = 120;
+  const W = 800;
+  const H = headerH + Math.max(1, activeList.length) * rowH + footerH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1266e8';
+  ctx.fillRect(0, 0, W, 110);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(dName, 32, 50);
+  ctx.font = '18px sans-serif';
+  ctx.fillStyle = '#dbeafe';
+  ctx.fillText(`Monthly Pending Summary • ${periodLbl}`, 32, 82);
+
+  let y = 140;
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('Customer', 32, y);
+  ctx.fillText('Bill', 430, y);
+  ctx.fillText('Paid', 550, y);
+  ctx.fillText('Pending Due', 660, y);
+  y += 14;
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(W - 32, y); ctx.stroke();
+  y += 28;
 
   let grandSold = 0, grandPaid = 0, grandDue = 0;
-  const lines = activeList.map(c => {
+  activeList.forEach(c => {
     const sold = custSold(c.id, ym);
     const paid = payments[c.id] || 0;
     const due = custDue(c.id, ym);
     grandSold += sold; grandPaid += paid; grandDue += due;
-    let qtyTxt = '';
-    if(mode === 'loose'){
-      const t = totalsFor(custMonthList(c.id, ym));
-      qtyTxt = `${num(t.t)} L`;
-    } else {
-      qtyTxt = `${packetSales.filter(p=>p.cust===c.id).reduce((s,p)=>s+p.qty,0)} Pkt`;
-    }
-    return `• *${c.name}* (Card ${c.card}): ${qtyTxt} | Bill ${inr(sold)} | Due *${inr(due)}*`;
-  }).join('\n');
 
-  const fullMsg = `🥛 *Dudh ka Hisab — ${dName}${dPlace}*\nPeriod: *${periodLbl}*\n\n${lines}\n\n—\nTotal Bill: ${inr(grandSold)}\nTotal Paid: ${inr(grandPaid)}\n*Total Pending Due: ${inr(grandDue)}*`;
-  window.open('https://wa.me/?text=' + encodeURIComponent(fullMsg), '_blank');
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(`${c.name} (#${c.card})`, 32, y);
+    ctx.font = '16px sans-serif';
+    ctx.fillText(inr(sold), 430, y);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillText(inr(paid), 550, y);
+    ctx.fillStyle = due > 0 ? '#ea580c' : '#16a34a';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(inr(due), 660, y);
+    y += rowH;
+  });
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(W - 32, y); ctx.stroke();
+  y += 36;
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText(`Total Bill: ${inr(grandSold)}   |   Paid: ${inr(grandPaid)}   |   Pending Due: ${inr(grandDue)}`, 32, y);
+
+  const pdfBase64 = canvasToPdfBase64(canvas);
+  await sendPdfBlobToWhatsApp(pdfBase64, `All_Pending_Bills_${ym}.pdf`, `${dName} - Pending Bills (${periodLbl})`, '');
 }
 
 /* ================= BOTTOM SHEET: ADD ENTRY ================= */
@@ -1276,8 +1478,9 @@ function prefillEntrySheetFromPlanOrExisting(){
 }
 
 function closeSheet(){
-  $('sheetBackdrop').classList.remove('open');
-  $('entrySheet').classList.remove('open');
+  document.getElementById('sheetBackdrop')?.classList.remove('open');
+  document.getElementById('entrySheet')?.classList.remove('open');
+  document.getElementById('editEntrySheet')?.classList.remove('open');
   document.body.style.overflow='';
 }
 
@@ -1436,14 +1639,36 @@ function openHolidayDialog(custId){
   $('holidayDlg').showModal();
 }
 
+function setHolidayShiftChoice(sh){
+  const inp = document.getElementById('holShiftSelect');
+  if(inp) inp.value = sh;
+  ['AM','PM','ALL'].forEach(k => {
+    const btn = document.getElementById('holBtn' + k);
+    if(!btn) return;
+    if(k === sh){
+      btn.className = 'py-2 px-1 rounded-xl border-2 border-orange-500 bg-orange-50 text-orange-700 font-extrabold text-[11.5px] transition';
+    } else {
+      btn.className = 'py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-[11.5px] transition';
+    }
+  });
+}
+
 function renderHolidayListInModal(custId){
   const list = customerHolidays.filter(h=>h.cust==custId).sort((a,b)=>b.date.localeCompare(a.date));
-  $('holExistingList').innerHTML = list.length ? `<div class="text-[10.5px] font-bold text-slate-400 pt-1">SAVED HOLIDAYS</div>` + list.map(h=>`
+  $('holExistingList').innerHTML = list.length ? `<div class="text-[10.5px] font-bold text-slate-400 pt-1">SAVED HOLIDAYS</div>` + list.map(h=>{
+    const shLbl = (h.shift==='AM') ? 'Morning' : (h.shift==='PM') ? 'Evening' : 'Both Shifts';
+    return `
     <div class="flex items-center justify-between bg-orange-50 border border-orange-100 rounded-xl px-3 py-2 text-[11.5px]">
-      <div><b class="text-orange-700">${fmtShort(h.date)}</b><span class="block text-slate-600">${h.reason}</span></div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <b class="text-orange-700">${fmtShort(h.date)}</b>
+          <span class="px-1.5 py-0.5 rounded-md bg-orange-200/70 text-orange-800 text-[10px] font-extrabold">${shLbl}</span>
+        </div>
+        <span class="block text-slate-600 mt-0.5">${h.reason}</span>
+      </div>
       <button type="button" onclick="deleteCustomerHoliday(${h.id},${custId})" class="text-red-500 px-1.5"><i class="fa-regular fa-trash-can"></i></button>
-    </div>
-  `).join('') : '';
+    </div>`;
+  }).join('') : '';
 }
 
 function saveCustomerHoliday(ev){
@@ -1451,10 +1676,15 @@ function saveCustomerHoliday(ev){
   const custId = parseInt($('holCustId').value);
   const date = $('holDate').value;
   const reason = $('holReason').value.trim();
+  const shift = document.getElementById('holShiftSelect')?.value || 'ALL';
   if(!custId || !date || !reason) return false;
-  const idx = customerHolidays.findIndex(h=>h.cust==custId && h.date===date);
-  if(idx>=0) customerHolidays[idx].reason = reason;
-  else customerHolidays.push({ id: Date.now(), cust: custId, date, reason });
+  const idx = customerHolidays.findIndex(h=>h.cust==custId && h.date===date && (h.shift||'ALL')===shift);
+  if(idx>=0){
+    customerHolidays[idx].reason = reason;
+    customerHolidays[idx].shift = shift;
+  } else {
+    customerHolidays.push({ id: Date.now(), cust: custId, date, reason, shift });
+  }
   persistData();
   $('holidayDlg').close();
   renderCustomers();
@@ -1793,6 +2023,8 @@ function renderBilling(){
 function openBill(custId, ym){
   billCustId = custId;
   const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
+  window._activeBillYM = periodYM;
+  setTimeout(() => updateBillPaidBtnState(periodYM), 0);
   const c = custById(custId);
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
 
@@ -1843,20 +2075,78 @@ function openBill(custId, ym){
   $('billDlg').showModal();
 }
 
+function updateBillPaidBtnState(ym){
+  const btn = document.getElementById('btnBillPaidToggle');
+  if(!btn) return;
+  const periodYM = ym || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const due = custDue(billCustId, periodYM);
+  const paidAmt = payments[billCustId] || 0;
+  if(due <= 0 && paidAmt > 0){
+    btn.className = 'bg-amber-500 text-white font-bold text-[12px] py-3 rounded-xl shadow-sm active:scale-95';
+    btn.innerHTML = '<i class="fa-solid fa-rotate-left mr-1"></i> Mark Unpaid';
+  } else {
+    btn.className = 'bg-emerald-600 text-white font-bold text-[12px] py-3 rounded-xl shadow-sm active:scale-95';
+    btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Mark Paid';
+  }
+}
+
+function toggleBillPaidStatus(){
+  const periodYM = window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const due = custDue(billCustId, periodYM);
+  const paidAmt = payments[billCustId] || 0;
+  if(due <= 0 && paidAmt > 0){
+    markBillUnpaid();
+  } else {
+    receivePayment();
+  }
+}
+
+function markBillUnpaid(){
+  const periodYM = window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const c = custById(billCustId);
+  const curPaid = payments[billCustId] || 0;
+  if(curPaid <= 0){
+    toast('Yeh bill pehle se unpaid hai','fa-circle-info');
+    return;
+  }
+  let revertAmt = 0;
+  for(let i = paymentHistory.length - 1; i >= 0; i--){
+    if(String(paymentHistory[i].cust) === String(billCustId)){
+      revertAmt = Number(paymentHistory[i].amount) || 0;
+      paymentHistory.splice(i, 1);
+      break;
+    }
+  }
+  if(revertAmt <= 0) revertAmt = curPaid;
+  payments[billCustId] = Math.max(0, curPaid - revertAmt);
+  if(payments[billCustId] === 0) delete payments[billCustId];
+
+  persistData();
+  $('billPaid').textContent = inr(payments[billCustId] || 0);
+  $('billDue').textContent = inr(custDue(billCustId, periodYM));
+  updateBillPaidBtnState(periodYM);
+  toast(`${c ? c.name : 'Customer'} ka bill wapas Unpaid ho gaya ↺`);
+  renderBilling(); renderReports(); renderCustomers();
+}
+
 function receivePayment(){
-  const c = custById(billCustId); const due = custDue(billCustId, selectedBillMonth);
-  if(due<=0){ toast('Is customer ka koi due nahi hai','fa-circle-check'); return; }
+  const periodYM = window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const c = custById(billCustId); const due = custDue(billCustId, periodYM);
+  if(due<=0){ toast('Is customer ka koi due nahi hai','fa-circle-check'); updateBillPaidBtnState(periodYM); return; }
   payments[billCustId] = (payments[billCustId]||0) + due;
   paymentHistory.push({ id: Date.now(), cust: billCustId, date: todayISO, amount: due, note: 'Bill Paid' });
   persistData();
   $('billPaid').textContent = inr(payments[billCustId]);
-  $('billDue').textContent = inr(custDue(billCustId, selectedBillMonth));
+  $('billDue').textContent = inr(custDue(billCustId, periodYM));
+  updateBillPaidBtnState(periodYM);
   toast(`${c.name} ka full payment (${inr(due)}) receive ho gaya ✓`);
   renderBilling(); renderReports(); renderCustomers();
 }
 
 function buildBillCanvas(custId, ym){
   const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
+  window._activeBillYM = periodYM;
+  setTimeout(() => updateBillPaidBtnState(periodYM), 0);
   const c = custById(custId);
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
   const dMeta = [dairyInfo?.place, dairyInfo?.phone].filter(Boolean).join(' • ');
@@ -2030,35 +2320,234 @@ function buildBillCanvas(custId, ym){
   return canvas;
 }
 
+function canvasToPdfBase64(canvas){
+  const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  const raw = atob(jpegDataUrl.split(',')[1]);
+  const imgBytes = new Uint8Array(raw.length);
+  for(let i = 0; i < raw.length; i++) imgBytes[i] = raw.charCodeAt(i);
+
+  const pageW = 595; // A4 width in pt
+  const pageH = 842; // A4 height in pt
+  const margin = 24;
+  const maxW = pageW - margin * 2;
+  const maxH = pageH - margin * 2;
+  const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+  const drawW = Math.round(canvas.width * ratio);
+  const drawH = Math.round(canvas.height * ratio);
+  const x = Math.round((pageW - drawW) / 2);
+  const y = Math.round(pageH - margin - drawH);
+
+  const enc = new TextEncoder();
+  const parts = [];
+  const offsets = [0];
+  let byteLen = 0;
+
+  function pushStr(s){
+    const b = enc.encode(s);
+    parts.push(b);
+    byteLen += b.length;
+  }
+  function pushBytes(b){
+    parts.push(b);
+    byteLen += b.length;
+  }
+  function startObj(id){
+    offsets[id] = byteLen;
+    pushStr(`${id} 0 obj\n`);
+  }
+
+  pushStr('%PDF-1.4\n');
+
+  startObj(1);
+  pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  startObj(2);
+  pushStr('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+  startObj(3);
+  pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+
+  startObj(4);
+  pushStr(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+  pushBytes(imgBytes);
+  pushStr('\nendstream\nendobj\n');
+
+  const contentStream = `q\n${drawW} 0 0 ${drawH} ${x} ${y} cm\n/Im0 Do\nQ\n`;
+  startObj(5);
+  pushStr(`<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+  const xrefPos = byteLen;
+  pushStr('xref\n0 6\n0000000000 65535 f \n');
+  for(let id = 1; id <= 5; id++){
+    pushStr(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
+  }
+  pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+  const full = new Uint8Array(byteLen);
+  let pos = 0;
+  for(const p of parts){ full.set(p, pos); pos += p.length; }
+
+  let bin = '';
+  const chunk = 0x8000;
+  for(let i = 0; i < full.length; i += chunk){
+    bin += String.fromCharCode.apply(null, full.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function normalizeWaPhone(rawPhone){
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if(!digits) return '';
+  if(digits.length === 10) return '91' + digits;
+  if(digits.length === 11 && digits.startsWith('0')) return '91' + digits.slice(1);
+  return digits;
+}
+
+function openDirectWhatsAppChat(custId){
+  const c = custById(custId);
+  const waNum = normalizeWaPhone(c && c.phone);
+  if(!waNum){
+    toast('Is customer ka mobile number save nahi hai','fa-circle-info');
+    return;
+  }
+  const url = `https://wa.me/${waNum}`;
+  if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser){
+    window.Capacitor.Plugins.Browser.open({ url });
+  } else {
+    window.open(url, '_blank');
+  }
+}
+
+async function sendPdfBlobToWhatsApp(pdfBase64, fileName, titleText, custPhone){
+  const waNum = normalizeWaPhone(custPhone);
+  if(waNum && navigator.clipboard && navigator.clipboard.writeText){
+    try { await navigator.clipboard.writeText(custPhone); } catch(e){}
+  }
+
+  const cap = window.Capacitor;
+  if(cap && cap.Plugins && cap.Plugins.Filesystem && cap.Plugins.Share){
+    try {
+      const saved = await cap.Plugins.Filesystem.writeFile({
+        path: fileName,
+        data: pdfBase64,
+        directory: 'CACHE',
+        recursive: true
+      });
+      if(waNum){
+        toast(`Number ${custPhone} copied! WhatsApp me PDF bhejein`, 'fa-brands fa-whatsapp');
+      }
+      await cap.Plugins.Share.share({
+        title: titleText,
+        text: titleText,
+        url: saved.uri,
+        dialogTitle: 'Send Bill PDF via WhatsApp'
+      });
+      return true;
+    } catch(e){
+      console.warn('Capacitor PDF share fallback:', e);
+    }
+  }
+
+  // Web / Chrome fallback: Web Share API with PDF File, else download PDF
+  const byteChars = atob(pdfBase64);
+  const byteArr = new Uint8Array(byteChars.length);
+  for(let i = 0; i < byteChars.length; i++) byteArr[i] = byteChars.charCodeAt(i);
+  const pdfBlob = new Blob([byteArr], { type: 'application/pdf' });
+  const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+  if(navigator.canShare && navigator.canShare({ files: [pdfFile] })){
+    try {
+      await navigator.share({
+        files: [pdfFile],
+        title: titleText
+      });
+      return true;
+    } catch(e){}
+  }
+
+  const url = URL.createObjectURL(pdfBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Bill PDF download ho gayi — WhatsApp me attach karke bhejein ✓');
+  return true;
+}
+
+function showWhatsAppPdfChoiceModal(custId, periodYM){
+  const c = custById(custId);
+  if(!c) return;
+  const waNum = normalizeWaPhone(c.phone);
+
+  let modal = document.getElementById('waPdfChoiceModal');
+  if(!modal){
+    modal = document.createElement('div');
+    modal.id = 'waPdfChoiceModal';
+    modal.className = 'fixed inset-0 z-[1500] bg-black/50 flex items-end sm:items-center justify-center p-3';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-[380px] rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-bold text-emerald-600 uppercase">WhatsApp PDF Bill</div>
+          <div class="text-[16px] font-extrabold text-slate-800">${c.name}</div>
+          <div class="text-[11.5px] text-slate-500">${c.phone ? 'Saved Mobile: ' + c.phone : 'Mobile number save nahi hai'}</div>
+        </div>
+        <button type="button" onclick="document.getElementById('waPdfChoiceModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <button type="button" id="btnTriggerPdfShare" class="w-full py-3.5 px-4 rounded-2xl bg-[#22c55e] text-white font-extrabold text-[13.5px] flex items-center justify-center gap-2 shadow-md shadow-green-500/25 active:scale-95">
+        <i class="fa-solid fa-file-pdf text-base"></i> Share Bill as PDF File
+      </button>
+
+      ${waNum ? `
+      <button type="button" id="btnTriggerDirectChat" class="w-full py-3 px-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[13px] flex items-center justify-center gap-2 active:scale-95">
+        <i class="fa-brands fa-whatsapp text-base text-emerald-600"></i> Direct Chat Kholein (${c.phone})
+      </button>
+      <p class="text-[11px] text-slate-400 text-center leading-snug">Tip: Pehle <b>Share Bill as PDF File</b> dabayein, ya seedha <b>Direct Chat</b> khol kar PDF attach karein.</p>
+      ` : ''}
+    </div>
+  `;
+
+  modal.classList.remove('hidden');
+
+  document.getElementById('btnTriggerPdfShare').onclick = async function(){
+    modal.classList.add('hidden');
+    const canvas = buildBillCanvas(custId, periodYM);
+    const pdfBase64 = canvasToPdfBase64(canvas);
+    const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
+    await sendPdfBlobToWhatsApp(pdfBase64, fileName, `${c.name} - Milk Bill (${fmtMonthYear(periodYM)})`, c.phone);
+  };
+
+  const chatBtn = document.getElementById('btnTriggerDirectChat');
+  if(chatBtn){
+    chatBtn.onclick = function(){
+      modal.classList.add('hidden');
+      openDirectWhatsAppChat(custId);
+    };
+  }
+}
+
 async function sharePrintableBill(custId, ym){
   const id = custId || billCustId;
   if(!id) return;
   const c = custById(id);
-  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
+  const periodYM = ym || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  window._activeBillYM = periodYM;
+  setTimeout(() => updateBillPaidBtnState(periodYM), 0);
 
-  try{
-    const canvas = buildBillCanvas(id, periodYM);
-    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-    const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${periodYM}.png`;
-    const file = new File([blob], fileName, { type: 'image/png' });
-
-    if(navigator.canShare && navigator.canShare({ files: [file] })){
-      await navigator.share({
-        files: [file],
-        title: `${c.name} - Milk Bill`,
-        text: `Milk Bill (${fmtMonthYear(periodYM)}) - ${c.name}`
-      });
-      return;
-    }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = fileName; a.click();
-    toast('Bill image download ho gayi — WhatsApp par attach karke bhejein');
-    shareBillWA(id, periodYM);
-  } catch(err){
-    shareBillWA(id, periodYM);
+  if(c && normalizeWaPhone(c.phone)){
+    showWhatsAppPdfChoiceModal(id, periodYM);
+    return;
   }
+
+  const canvas = buildBillCanvas(id, periodYM);
+  const pdfBase64 = canvasToPdfBase64(canvas);
+  const fileName = `${(c ? c.name : 'Customer').replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
+  await sendPdfBlobToWhatsApp(pdfBase64, fileName, `${c ? c.name : 'Customer'} - Milk Bill (${fmtMonthYear(periodYM)})`, '');
 }
 
 function printCustomerBill(){
@@ -2691,21 +3180,23 @@ window.openEditHistorySheet = function(custId, defaultShift){
   document.getElementById('inlineEntryEditor')?.classList.add('hidden');
   switchEditEntryShift(editTableShift);
   document.getElementById('sheetBackdrop')?.classList.add('open');
-  document.getElementById('entrySheet')?.classList.add('open');
+  document.getElementById('editEntrySheet')?.classList.add('open');
 };
 
 function switchEditEntryShift(sh){
   editTableShift = sh;
-  const am = document.getElementById('bs-shift-am');
-  const pm = document.getElementById('bs-shift-pm');
+  const am = document.getElementById('bs-edit-shift-am');
+  const pm = document.getElementById('bs-edit-shift-pm');
   if(am) am.classList.toggle('active', sh === 'AM');
   if(pm) pm.classList.toggle('active', sh === 'PM');
+  document.getElementById('inlineEntryEditor')?.classList.add('hidden');
   renderEditEntryTable();
 }
 
 function renderEditEntryTable(){
   const tbody = document.getElementById('editEntryTableBody');
   if(!tbody) return;
+  (entries || []).forEach((item, i) => { if(!item.id) item.id = Date.now() + i; });
   const rows = (entries || [])
     .filter(e => String(e.cust) === String(editTableCustId) && (e.shift || 'AM') === editTableShift)
     .sort((a,b) => String(b.date).localeCompare(String(a.date)));
@@ -2715,24 +3206,24 @@ function renderEditEntryTable(){
     return;
   }
   tbody.innerHTML = rows.map(e => {
-    const milkTxt = [e.buf ? `Buf ${e.buf}L` : '', e.cow ? `Cow ${e.cow}L` : '', e.extra ? `+₹${e.extra}` : ''].filter(Boolean).join(', ') || '0L';
+    const milkTxt = e.holiday ? '<span class="text-amber-600 font-bold">Holiday</span>' : ([e.buf ? `Buf ${e.buf}L` : '', e.cow ? `Cow ${e.cow}L` : '', e.extra ? `+₹${e.extra}` : ''].filter(Boolean).join(', ') || '0L');
     const amt = typeof entryAmount === 'function' ? entryAmount(e) : 0;
     return `<tr>
       <td class="py-2.5 px-3 font-bold text-slate-700">${e.date}</td>
       <td class="py-2.5 px-2 text-slate-600 font-semibold">${milkTxt}</td>
       <td class="py-2.5 px-2 text-right font-extrabold text-slate-800">₹${amt}</td>
       <td class="py-2.5 px-3 text-center">
-        <button type="button" onclick="openInlineRowEditor(${e.id})" class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center"><i class="fa-solid fa-pen text-[11px]"></i></button>
+        <button type="button" onclick="openInlineRowEditor('${e.id}')" class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center active:scale-95"><i class="fa-solid fa-pen text-[11px]"></i></button>
       </td>
     </tr>`;
   }).join('');
 }
 
 function openInlineRowEditor(entryId){
-  const e = (entries || []).find(x => x.id == entryId);
+  const e = (entries || []).find(x => String(x.id) === String(entryId));
   if(!e) return;
   editingEntryRecordId = e.id;
-  document.getElementById('editRowDateLbl').textContent = `${e.date} (${e.shift === 'AM' ? 'Morning' : 'Evening'})`;
+  document.getElementById('editRowDateLbl').textContent = `${e.date} (${(e.shift || 'AM') === 'AM' ? 'Morning' : 'Evening'})`;
   document.getElementById('editRowBuf').value = e.buf || 0;
   document.getElementById('editRowCow').value = e.cow || 0;
   document.getElementById('editRowExtra').value = e.extra || 0;
@@ -2740,7 +3231,7 @@ function openInlineRowEditor(entryId){
 }
 
 function saveEditedHistoryRow(){
-  const idx = (entries || []).findIndex(x => x.id == editingEntryRecordId);
+  const idx = (entries || []).findIndex(x => String(x.id) === String(editingEntryRecordId));
   if(idx < 0) return;
   const b = parseFloat(document.getElementById('editRowBuf').value) || 0;
   const c = parseFloat(document.getElementById('editRowCow').value) || 0;
@@ -2751,6 +3242,7 @@ function saveEditedHistoryRow(){
     entries[idx].buf = b;
     entries[idx].cow = c;
     entries[idx].extra = ex;
+    entries[idx].holiday = false;
   }
   document.getElementById('inlineEntryEditor').classList.add('hidden');
   if(typeof persistData === 'function') persistData();
@@ -2870,21 +3362,160 @@ if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged =
     if(user && fbDb){
       currentUser = user;
       if(typeof updateCloudUI === 'function') updateCloudUI();
-      if(typeof pullFromFirestore === 'function'){
-        try {
-          await pullFromFirestore();
-          if(typeof renderDashboard === 'function') renderDashboard();
-          if(typeof renderCustomers === 'function') renderCustomers();
-        } catch(e){
-          console.warn('Cloud restore error:', e);
-        }
+      try {
+        await pullFromFirestoreAndMerge();
+      } catch(e){
+        console.warn('Cloud restore error:', e);
       }
     }
   });
 }
+
+window.closeSheet = function(){
+  document.getElementById('sheetBackdrop')?.classList.remove('open');
+  document.getElementById('entrySheet')?.classList.remove('open');
+  document.getElementById('editEntrySheet')?.classList.remove('open');
+  document.body.style.overflow='';
+};
+// === 5. PHONEBOOK CONTACTS PERMISSION & AUTO-FILL IN ADD CUSTOMER ===
+let phoneContactsCache = [];
+let phoneContactsLoaded = false;
+
+function clean10DigitPhone(raw){
+  const d = String(raw || '').replace(/\D/g, '');
+  if(d.length > 10) return d.slice(-10);
+  return d;
+}
+
+async function ensurePhoneContactsLoaded(forcePrompt){
+  const cap = window.Capacitor;
+  const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
+  if(!ContactsPlugin) return false;
+
+  try {
+    let perm = await ContactsPlugin.checkPermissions();
+    if(perm.contacts !== 'granted'){
+      if(!forcePrompt && phoneContactsLoaded) return false;
+      perm = await ContactsPlugin.requestPermissions();
+    }
+    if(perm.contacts !== 'granted'){
+      if(forcePrompt) toast('Contacts permission allow karein taaki number auto-fill ho sake','fa-address-book');
+      return false;
+    }
+
+    if(!phoneContactsCache.length){
+      const res = await ContactsPlugin.getContacts({
+        projection: { name: true, phones: true }
+      });
+      const list = (res && res.contacts) ? res.contacts : [];
+      const flat = [];
+      list.forEach(ct => {
+        const displayName = (ct.name && (ct.name.display || [ct.name.given, ct.name.family].filter(Boolean).join(' '))) || '';
+        const phones = Array.isArray(ct.phones) ? ct.phones : [];
+        if(displayName && phones.length){
+          const firstNum = clean10DigitPhone(phones[0].number);
+          if(firstNum) flat.push({ name: displayName.trim(), phone: firstNum });
+        }
+      });
+      phoneContactsCache = flat;
+    }
+    phoneContactsLoaded = true;
+    return true;
+  } catch(e){
+    console.warn('Contacts load error:', e);
+    return false;
+  }
+}
+
+function onCustomerNameInputFilter(query){
+  const box = document.getElementById('contactSuggestBox');
+  if(!box) return;
+  const q = String(query || '').trim().toLowerCase();
+  if(!q || !phoneContactsCache.length){
+    box.classList.add('hidden');
+    return;
+  }
+  const matches = phoneContactsCache
+    .filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q))
+    .slice(0, 6);
+
+  if(!matches.length){
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.innerHTML = matches.map(m => {
+    const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    return `<button type="button" onclick="selectSuggestedContact('${safeName}', '${m.phone}')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">
+      <span class="font-bold text-[12.5px] text-slate-800 truncate">${m.name}</span>
+      <span class="text-[11.5px] font-extrabold text-blue-600 shrink-0">${m.phone}</span>
+    </button>`;
+  }).join('');
+  box.classList.remove('hidden');
+}
+
+function selectSuggestedContact(name, phone){
+  const nameInp = document.getElementById('fName');
+  const phoneInp = document.getElementById('fPhone');
+  const box = document.getElementById('contactSuggestBox');
+  if(nameInp) nameInp.value = name;
+  if(phoneInp && phone) phoneInp.value = phone;
+  if(box) box.classList.add('hidden');
+  toast(`Contact selected: ${name} (${phone}) ✓`);
+}
+
+async function pickCustomerFromPhonebook(){
+  const ok = await ensurePhoneContactsLoaded(true);
+  if(!ok) return;
+  const cap = window.Capacitor;
+  const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
+  if(ContactsPlugin && typeof ContactsPlugin.pickContact === 'function'){
+    try {
+      const picked = await ContactsPlugin.pickContact({ projection: { name: true, phones: true } });
+      const ct = picked && picked.contact;
+      if(ct){
+        const nm = (ct.name && (ct.name.display || [ct.name.given, ct.name.family].filter(Boolean).join(' '))) || '';
+        const ph = (ct.phones && ct.phones[0]) ? clean10DigitPhone(ct.phones[0].number) : '';
+        if(nm) document.getElementById('fName').value = nm.trim();
+        if(ph) document.getElementById('fPhone').value = ph;
+        toast('Contact auto-filled ✓');
+        return;
+      }
+    } catch(e){}
+  }
+  const curVal = document.getElementById('fName')?.value || '';
+  onCustomerNameInputFilter(curVal || 'a');
+}
+
+// Hook Add Customer modal open to request Contacts permission & preload phonebook
+const _origOpenCustModal = window.openCustomerModal;
+if(typeof _origOpenCustModal === 'function'){
+  window.openCustomerModal = function(custId){
+    _origOpenCustModal(custId);
+    document.getElementById('contactSuggestBox')?.classList.add('hidden');
+    ensurePhoneContactsLoaded(true);
+  };
+}
+document.addEventListener('click', function(e){
+  const box = document.getElementById('contactSuggestBox');
+  const nameInp = document.getElementById('fName');
+  if(box && e.target !== nameInp && !box.contains(e.target)){
+    box.classList.add('hidden');
+  }
+});
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
 
 
 
