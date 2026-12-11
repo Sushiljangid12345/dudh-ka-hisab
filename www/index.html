@@ -344,7 +344,7 @@
       </div>
       <div class="flex gap-2 mt-3">
         <div class="flex-1 flex items-center gap-2 bg-white rounded-xl px-3"><i class="fa-solid fa-magnifying-glass text-slate-400 text-sm"></i><input id="custSearch" oninput="renderCustomers()" placeholder="Search by Name, Card No, Mobile" class="w-full py-2.5 text-[12.5px] text-slate-700 border-0" style="box-shadow:none!important"></div>
-        <button onclick="document.getElementById('custSearch').value='';renderCustomers()" class="w-11 bg-white text-blue-700 rounded-xl flex items-center justify-center shadow"><i class="fa-solid fa-sliders"></i></button>
+        <button onclick="openCustDialog()" class="bg-white text-blue-700 font-extrabold text-[12px] px-3 rounded-xl flex items-center gap-1.5 shadow shrink-0 active:scale-95"><i class="fa-solid fa-user-plus"></i> Add</button>
       </div>
       <div class="grid grid-cols-2 gap-2 mt-2.5 text-[11px]">
         <div class="bg-white/15 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><i class="fa-solid fa-sun text-amber-300"></i> Morning <b id="sumM">B 0L | C 0L</b></div>
@@ -357,9 +357,9 @@
       <span class="ml-auto text-[11px] text-slate-400 font-semibold" id="custHint"></span>
     </div>
 
-    <div id="customerList" class="space-y-3"></div>
+    <div id="customerList" class="space-y-3 pb-28"></div>
 
-    <button onclick="openCustDialog()" class="fixed bottom-[90px] right-4 z-30 bg-blue-600 text-white font-bold text-[13px] px-5 py-3.5 rounded-full shadow-xl shadow-blue-600/40 flex items-center gap-2 active:scale-95 transition"><i class="fa-solid fa-user-plus"></i> Add Customer</button>
+    
   </section>
 
   <!-- ===== SCREEN: BILLING (GENERATE BILL + CUSTOMER LIST + TABLE STATEMENT) ===== -->
@@ -510,73 +510,57 @@
   <!-- ===== ADD ENTRY BOTTOM SHEET ===== -->
   <div id="sheetBackdrop" class="bs-backdrop" onclick="closeSheet()"></div>
   <div id="entrySheet" class="bs-sheet">
-    <div class="sheet-handle"></div>
+  <div class="bs-head flex items-center justify-between">
+    <div>
+      <div class="text-[11px] font-bold text-blue-600 uppercase">Edit Milk Entry</div>
+      <div id="bs-cust-name" class="text-[16px] font-extrabold text-slate-800">Customer</div>
+    </div>
     <button class="bs-close" onclick="closeSheet()"><i class="fa-solid fa-xmark"></i></button>
-
-    <div class="bs-header-card">
-      <div class="bs-card-info">
-        <span id="bs-card-no" class="bs-card-no">1</span>
-        <span id="bs-card-name" class="bs-card-name">Customer Name</span>
-      </div>
-      <button onclick="toggleEntryHoliday()" class="text-[11px] font-bold text-blue-600 flex items-center gap-1"><span id="bs-holiday-badge">Holiday</span></button>
-    </div>
-
-    <div class="bs-date-row">
-      <div class="bs-date-box">
-        <i class="fa-regular fa-calendar text-blue-600"></i>
-        <span id="bs-date-label" class="font-semibold text-slate-700">Today</span>
-      </div>
-      <button onclick="openEntryDatePicker()" class="text-[12px] font-bold text-blue-600"><i class="fa-solid fa-pen"></i> Change</button>
-      <input type="date" id="bs-date-input" class="absolute opacity-0 w-0 h-0" onchange="setEntryDate()">
-    </div>
-
-    <div class="bg-[#1266e8]/5 rounded-xl px-2 py-2">
-      <div class="flex items-center justify-between text-[11px] font-bold text-blue-900 mb-1">Delivery Shift</div>
-      <div class="bs-shift-toggle">
-        <button id="bs-shift-am" class="bs-shift-btn active" onclick="setEntryShift('AM')"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
-        <button id="bs-shift-pm" class="bs-shift-btn" onclick="setEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
-      </div>
-    </div>
-
-    <div class="mt-2"><div class="text-[11px] font-bold text-slate-400 mb-2">Milk Quantity</div>
-      <div class="qty-card">
-        <span class="w-8 shrink-0"><i class="fa-solid fa-cow text-slate-400 text-sm"></i></span>
-        <div class="flex-1 min-w-0">
-          <div class="qty-label">Buffalo</div>
-          <div class="text-[10px] text-slate-400">₹<span id="bs-buffalo-rate">70</span> / Liter</div>
-        </div>
-        <input id="bs-buffalo-qty" type="number" step="0.05" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
-      </div>
-      <div class="qty-card mt-2">
-        <span class="w-8 shrink-0"><i class="fa-solid fa-cow text-amber-400 text-sm"></i></span>
-        <div class="flex-1 min-w-0">
-          <div class="qty-label">Cow</div>
-          <div class="text-[10px] text-slate-400">₹<span id="bs-cow-rate">70</span> / Liter</div>
-        </div>
-        <input id="bs-cow-qty" type="number" step="0.05" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
-      </div>
-    </div>
-
-    <a href="javascript:void(0)" class="add-other" onclick="toggleExtraField()"><i class="fa-solid fa-plus"></i> Add Other Amount</a>
-    <div id="bs-extra-row" class="hidden">
-      <div class="qty-card mt-2">
-        <div class="flex-1 min-w-0">
-          <div class="qty-label">Extra Amount</div>
-          <div class="text-[10px] text-slate-400">₹ extra</div>
-        </div>
-        <input id="bs-extra-amt" type="number" step="1" min="0" placeholder="0" class="qty-input mt-1" oninput="calcEntryTotal()">
-      </div>
-    </div>
-
-    <div class="total-row">
-      <span class="font-semibold text-slate-600">Total</span>
-      <span id="bs-total" class="font-black text-blue-600">₹0.00</span>
-    </div>
-
-    <button class="bs-save-btn" onclick="saveSheetEntry()"><i class="fa-solid fa-floppy-disk mr-2"></i> Save Entry</button>
   </div>
 
-  <!-- ===== DIALOG: ADD / EDIT CUSTOMER ===== -->
+  <div class="grid grid-cols-2 gap-2 my-3">
+    <button id="bs-shift-am" class="bs-shift-btn active" onclick="switchEditEntryShift('AM')"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
+    <button id="bs-shift-pm" class="bs-shift-btn" onclick="switchEditEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
+  </div>
+
+  <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-64 overflow-y-auto">
+    <table class="w-full text-left border-collapse text-[12px]">
+      <thead class="bg-slate-100 text-slate-600 font-extrabold">
+        <tr>
+          <th class="py-2 px-3">Date</th>
+          <th class="py-2 px-2">Milk</th>
+          <th class="py-2 px-2 text-right">Amount</th>
+          <th class="py-2 px-3 text-center">Edit</th>
+        </tr>
+      </thead>
+      <tbody id="editEntryTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+    </table>
+  </div>
+
+  <!-- Inline Mini Editor when Pen icon is clicked -->
+  <div id="inlineEntryEditor" class="hidden mt-3 bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2.5">
+    <div class="flex items-center justify-between">
+      <span id="editRowDateLbl" class="text-[12.5px] font-extrabold text-blue-800">Editing Date</span>
+      <button type="button" onclick="document.getElementById('inlineEntryEditor').classList.add('hidden')" class="text-xs font-bold text-slate-400">Cancel</button>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Buffalo (L)</label>
+        <input id="editRowBuf" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Cow (L)</label>
+        <input id="editRowCow" type="number" step="0.5" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Extra (₹)</label>
+        <input id="editRowExtra" type="number" step="1" min="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-bold text-[13px]"/>
+      </div>
+    </div>
+    <button type="button" onclick="saveEditedHistoryRow()" class="w-full bg-[#1266e8] text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow">Update Entry</button>
+  </div>
+</div>
+<!-- ===== DIALOG: ADD / EDIT CUSTOMER ===== -->
   <dialog id="custDlg" class="rounded-3xl p-0 w-[94vw] max-w-[410px] shadow-2xl border-0">
     <form method="dialog" class="p-4 space-y-3 max-h-[90dvh] overflow-y-auto" onsubmit="return saveCustomer(event)">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -757,6 +741,14 @@
         <button type="button" onclick="document.getElementById('advPayDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <input type="hidden" id="advCustId">
+      <div>
+        <label class="text-[11px] font-bold text-slate-400">SHIFT (HOLIDAY TIME)</label>
+        <select id="holShiftSelect" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-bold text-slate-700">
+          <option value="ALL">Full Day (Morning + Evening)</option>
+          <option value="AM">Morning Only</option>
+          <option value="PM">Evening Only</option>
+        </select>
+      </div>
       <div>
         <label class="text-[11px] font-bold text-slate-400">AMOUNT RECEIVED (₹) *</label>
         <input id="advAmount" required type="number" step="1" min="1" placeholder="e.g. 500" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[15px] font-extrabold">
@@ -2584,8 +2576,314 @@ function handleAppBackAction(){
   } catch(e){}
 })();
 </script>
+<!-- ===== DIALOG: MULTI-DATE CALENDAR BULK ENTRY (PER CUSTOMER) ===== -->
+<dialog id="custBulkCalDlg" class="rounded-3xl p-0 w-[94vw] max-w-md border-0 shadow-2xl">
+  <div class="p-4 space-y-3">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <div>
+        <div class="text-[11px] font-bold text-blue-600 uppercase">Multi-Date Bulk Entry</div>
+        <h3 id="bulkCalCustName" class="font-extrabold text-[16px] text-slate-800">Customer Name</h3>
+      </div>
+      <button type="button" onclick="document.getElementById('custBulkCalDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="calShiftAM" onclick="setCalBulkShift('AM')" class="py-2 rounded-xl font-extrabold text-[12.5px] bg-[#1266e8] text-white"><i class="fa-solid fa-sun mr-1"></i> Morning</button>
+      <button type="button" id="calShiftPM" onclick="setCalBulkShift('PM')" class="py-2 rounded-xl font-extrabold text-[12.5px] bg-slate-100 text-slate-600"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">Buffalo Milk (L)</label>
+        <input id="calBulkBuf" type="number" step="0.5" min="0" value="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-extrabold text-[13.5px]"/>
+      </div>
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">Cow Milk (L)</label>
+        <input id="calBulkCow" type="number" step="0.5" min="0" value="0" class="w-full mt-0.5 p-2 rounded-xl border border-slate-200 bg-white font-extrabold text-[13.5px]"/>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between px-1">
+      <button type="button" onclick="changeCalMonth(-1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold"><i class="fa-solid fa-chevron-left"></i></button>
+      <span id="calMonthTitle" class="font-extrabold text-[13.5px] text-slate-800">December 2026</span>
+      <button type="button" onclick="changeCalMonth(1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1 text-center text-[10.5px] font-extrabold text-slate-400">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div id="calDatesGrid" class="grid grid-cols-7 gap-1.5 text-center"></div>
+
+    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+      <div class="text-[12px] font-bold text-slate-600">Selected: <span id="calSelectedCount" class="text-blue-600 font-black">0 days</span></div>
+      <button type="button" onclick="confirmCalendarBulkEntry()" class="bg-[#1266e8] text-white font-extrabold text-[13px] px-5 py-2.5 rounded-xl shadow-md">OK / Save</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG: HOLIDAY SELECTED WARNING POPUP ===== -->
+<dialog id="holidayWarnDlg" class="rounded-3xl p-0 w-[84vw] max-w-sm border-0 shadow-2xl">
+  <div class="p-5 text-center space-y-3.5">
+    <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
+      <i class="fa-solid fa-calendar-xmark"></i>
+    </div>
+    <h3 class="font-extrabold text-[16.5px] text-slate-800">Holiday Selected</h3>
+    <p id="holidayWarnMsg" class="text-[13px] text-slate-500 font-medium">Is date aur shift ke liye customer ki holiday selected hai.</p>
+    <button type="button" onclick="document.getElementById('holidayWarnDlg').close()" class="w-full py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-[13.5px]">OK</button>
+  </div>
+</dialog>
+
+<script>
+// === 1. SHIFT-WISE HOLIDAY LOCK & POPUP ===
+function showHolidaySelectedPopup(msg){
+  const el = document.getElementById('holidayWarnMsg');
+  if(el && msg) el.textContent = msg;
+  const d = document.getElementById('holidayWarnDlg');
+  if(d && !d.open) d.showModal();
+}
+
+function isCustomerOnHoliday(custId, isoDate, shift){
+  return (customerHolidays || []).some(h => {
+    if(String(h.cust) !== String(custId)) return false;
+    const matchDate = (h.date === isoDate) || (h.from && h.to && isoDate >= h.from && isoDate <= h.to);
+    if(!matchDate) return false;
+    const hShift = h.shift || 'ALL';
+    return hShift === 'ALL' || hShift === shift;
+  });
+}
+
+// Wrap existing holiday save to store shift (AM / PM / ALL)
+const _origSaveHoliday = window.saveCustomerHoliday;
+window.saveCustomerHoliday = function(ev){
+  const sh = document.getElementById('holShiftSelect')?.value || 'ALL';
+  const beforeLen = (customerHolidays || []).length;
+  const res = typeof _origSaveHoliday === 'function' ? _origSaveHoliday(ev) : false;
+  if((customerHolidays || []).length > beforeLen){
+    customerHolidays[customerHolidays.length - 1].shift = sh;
+    if(typeof persistData === 'function') persistData();
+  }
+  return res;
+};
+
+// Guard single-entry save against shift holiday
+const _origSaveSheetEntry = window.saveSheetEntry;
+window.saveSheetEntry = function(){
+  if(typeof activeEntryCustomerId !== 'undefined' && isCustomerOnHoliday(activeEntryCustomerId, entryDate, entryShift)){
+    showHolidaySelectedPopup(`Holiday Selected (${entryShift === 'AM' ? 'Morning' : 'Evening'}) — is shift me entry add nahi ho sakti.`);
+    return;
+  }
+  if(typeof _origSaveSheetEntry === 'function') _origSaveSheetEntry();
+};
+
+// === 2. CLEAN "EDIT MILK ENTRY >" TABLE + PEN EDIT ===
+let editTableCustId = null;
+let editTableShift = 'AM';
+let editingEntryRecordId = null;
+
+window.openEntrySheet = function(custId, defaultShift){
+  editTableCustId = custId;
+  editTableShift = defaultShift || 'AM';
+  const c = typeof custById === 'function' ? custById(custId) : null;
+  const nm = document.getElementById('bs-cust-name');
+  if(nm) nm.textContent = c ? c.name : 'Customer';
+  document.getElementById('inlineEntryEditor')?.classList.add('hidden');
+  switchEditEntryShift(editTableShift);
+  document.getElementById('sheetBackdrop')?.classList.add('open');
+  document.getElementById('entrySheet')?.classList.add('open');
+};
+
+function switchEditEntryShift(sh){
+  editTableShift = sh;
+  const am = document.getElementById('bs-shift-am');
+  const pm = document.getElementById('bs-shift-pm');
+  if(am) am.classList.toggle('active', sh === 'AM');
+  if(pm) pm.classList.toggle('active', sh === 'PM');
+  renderEditEntryTable();
+}
+
+function renderEditEntryTable(){
+  const tbody = document.getElementById('editEntryTableBody');
+  if(!tbody) return;
+  const rows = (entries || [])
+    .filter(e => String(e.cust) === String(editTableCustId) && (e.shift || 'AM') === editTableShift)
+    .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+
+  if(!rows.length){
+    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">No ${editTableShift === 'AM' ? 'Morning' : 'Evening'} entries found</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(e => {
+    const milkTxt = [e.buf ? `Buf ${e.buf}L` : '', e.cow ? `Cow ${e.cow}L` : '', e.extra ? `+₹${e.extra}` : ''].filter(Boolean).join(', ') || '0L';
+    const amt = typeof entryAmount === 'function' ? entryAmount(e) : 0;
+    return `<tr>
+      <td class="py-2.5 px-3 font-bold text-slate-700">${e.date}</td>
+      <td class="py-2.5 px-2 text-slate-600 font-semibold">${milkTxt}</td>
+      <td class="py-2.5 px-2 text-right font-extrabold text-slate-800">₹${amt}</td>
+      <td class="py-2.5 px-3 text-center">
+        <button type="button" onclick="openInlineRowEditor(${e.id})" class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center"><i class="fa-solid fa-pen text-[11px]"></i></button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openInlineRowEditor(entryId){
+  const e = (entries || []).find(x => x.id == entryId);
+  if(!e) return;
+  editingEntryRecordId = e.id;
+  document.getElementById('editRowDateLbl').textContent = `${e.date} (${e.shift === 'AM' ? 'Morning' : 'Evening'})`;
+  document.getElementById('editRowBuf').value = e.buf || 0;
+  document.getElementById('editRowCow').value = e.cow || 0;
+  document.getElementById('editRowExtra').value = e.extra || 0;
+  document.getElementById('inlineEntryEditor').classList.remove('hidden');
+}
+
+function saveEditedHistoryRow(){
+  const idx = (entries || []).findIndex(x => x.id == editingEntryRecordId);
+  if(idx < 0) return;
+  const b = parseFloat(document.getElementById('editRowBuf').value) || 0;
+  const c = parseFloat(document.getElementById('editRowCow').value) || 0;
+  const ex = parseFloat(document.getElementById('editRowExtra').value) || 0;
+  if(b <= 0 && c <= 0 && ex <= 0){
+    entries.splice(idx, 1);
+  } else {
+    entries[idx].buf = b;
+    entries[idx].cow = c;
+    entries[idx].extra = ex;
+  }
+  document.getElementById('inlineEntryEditor').classList.add('hidden');
+  if(typeof persistData === 'function') persistData();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+  renderEditEntryTable();
+  toast('Entry updated ✓');
+}
+
+// === 3. MULTI-DATE CALENDAR BULK ENTRY ===
+let calBulkCustId = null;
+let calBulkShift = 'AM';
+let calViewYear = new Date().getFullYear();
+let calViewMonth = new Date().getMonth();
+let calSelectedDates = new Set();
+
+window.openBulkDialog = function(custId){
+  calBulkCustId = custId;
+  calBulkShift = 'AM';
+  calSelectedDates.clear();
+  const c = typeof custById === 'function' ? custById(custId) : null;
+  document.getElementById('bulkCalCustName').textContent = c ? c.name : 'Customer';
+  document.getElementById('calBulkBuf').value = c ? (c.bufQty || 0) : 0;
+  document.getElementById('calBulkCow').value = c ? (c.cowQty || 0) : 0;
+  setCalBulkShift('AM');
+  document.getElementById('custBulkCalDlg').showModal();
+};
+
+function setCalBulkShift(sh){
+  calBulkShift = sh;
+  const am = document.getElementById('calShiftAM');
+  const pm = document.getElementById('calShiftPM');
+  if(am) am.className = sh === 'AM' ? 'py-2 rounded-xl font-extrabold text-[12.5px] bg-[#1266e8] text-white' : 'py-2 rounded-xl font-extrabold text-[12.5px] bg-slate-100 text-slate-600';
+  if(pm) pm.className = sh === 'PM' ? 'py-2 rounded-xl font-extrabold text-[12.5px] bg-[#1266e8] text-white' : 'py-2 rounded-xl font-extrabold text-[12.5px] bg-slate-100 text-slate-600';
+  renderBulkCalendarGrid();
+}
+
+function changeCalMonth(delta){
+  calViewMonth += delta;
+  if(calViewMonth < 0){ calViewMonth = 11; calViewYear--; }
+  if(calViewMonth > 11){ calViewMonth = 0; calViewYear++; }
+  renderBulkCalendarGrid();
+}
+
+function renderBulkCalendarGrid(){
+  const grid = document.getElementById('calDatesGrid');
+  if(!grid) return;
+  const mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('calMonthTitle').textContent = `${mNames[calViewMonth]} ${calViewYear}`;
+
+  const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+  let cells = '';
+  for(let i=0; i<firstDay; i++) cells += '<div></div>';
+
+  for(let d=1; d<=daysInMonth; d++){
+    const iso = `${calViewYear}-${String(calViewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isHol = isCustomerOnHoliday(calBulkCustId, iso, calBulkShift);
+    const isSel = calSelectedDates.has(iso);
+    let cls = 'h-9 rounded-xl font-extrabold text-[12.5px] flex items-center justify-center transition ';
+    if(isHol) cls += 'bg-amber-100 text-amber-700 border border-amber-300';
+    else if(isSel) cls += 'bg-[#1266e8] text-white shadow';
+    else cls += 'bg-slate-100 text-slate-700 hover:bg-blue-50';
+    cells += `<button type="button" onclick="toggleCalDate('${iso}')" class="${cls}">${d}</button>`;
+  }
+  grid.innerHTML = cells;
+  document.getElementById('calSelectedCount').textContent = `${calSelectedDates.size} days`;
+}
+
+function toggleCalDate(iso){
+  if(isCustomerOnHoliday(calBulkCustId, iso, calBulkShift)){
+    showHolidaySelectedPopup(`Holiday Selected (${calBulkShift === 'AM' ? 'Morning' : 'Evening'}) on ${iso}`);
+    return;
+  }
+  if(calSelectedDates.has(iso)) calSelectedDates.delete(iso);
+  else calSelectedDates.add(iso);
+  renderBulkCalendarGrid();
+}
+
+function confirmCalendarBulkEntry(){
+  if(!calSelectedDates.size){ toast('Kam se kam 1 date select karein'); return; }
+  const b = parseFloat(document.getElementById('calBulkBuf').value) || 0;
+  const c = parseFloat(document.getElementById('calBulkCow').value) || 0;
+  if(b <= 0 && c <= 0){ toast('Buffalo ya Cow milk quantity bharein'); return; }
+
+  let added = 0;
+  calSelectedDates.forEach(iso => {
+    if(isCustomerOnHoliday(calBulkCustId, iso, calBulkShift)) return;
+    const idx = entries.findIndex(e => String(e.cust) === String(calBulkCustId) && e.date === iso && (e.shift || 'AM') === calBulkShift);
+    const rec = { cust: calBulkCustId, date: iso, shift: calBulkShift, buf: b, cow: c, extra: 0, holiday: false };
+    if(idx >= 0) Object.assign(entries[idx], rec);
+    else entries.push({ id: Date.now() + added, ...rec });
+    added++;
+  });
+
+  document.getElementById('custBulkCalDlg').close();
+  if(typeof persistData === 'function') persistData();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+  toast(`${added} dates par milk add ho gaya ✓`);
+}
+
+// === 4. FORCE CLOUD SYNC ON LOGOUT & AUTO-RESTORE ON RE-LOGIN ===
+const _origSignOutGoogle = window.signOutGoogle;
+window.signOutGoogle = async function(){
+  if(currentUser && fbDb && typeof pushToFirestore === 'function'){
+    toast('Cloud par data save ho raha hai...');
+    try { await pushToFirestore(true); } catch(e){}
+  }
+  if(typeof _origSignOutGoogle === 'function'){
+    await _origSignOutGoogle();
+  }
+};
+
+if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged === 'function'){
+  fbAuth.onAuthStateChanged(async function(user){
+    if(user && fbDb){
+      currentUser = user;
+      if(typeof updateCloudUI === 'function') updateCloudUI();
+      if(typeof pullFromFirestore === 'function'){
+        try {
+          await pullFromFirestore();
+          if(typeof renderDashboard === 'function') renderDashboard();
+          if(typeof renderCustomers === 'function') renderCustomers();
+        } catch(e){
+          console.warn('Cloud restore error:', e);
+        }
+      }
+    }
+  });
+}
+</script>
 </body>
 </html>
+
 
 
 
