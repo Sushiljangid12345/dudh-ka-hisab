@@ -795,22 +795,49 @@ function updateCloudUI(){
   }
 }
 
+const GOOGLE_WEB_CLIENT_ID = "555169385011-8njjb6p38fnnnu2mc72ss8kis275vn1t.apps.googleusercontent.com";
+
+async function initNativeSocialLogin(){
+  try {
+    const cap = window.Capacitor;
+    if(cap && cap.Plugins && cap.Plugins.SocialLogin){
+      await cap.Plugins.SocialLogin.initialize({
+        google: {
+          webClientId: GOOGLE_WEB_CLIENT_ID,
+          mode: 'online'
+        }
+      });
+    }
+  } catch(e) { console.warn('SocialLogin init:', e); }
+}
+
 async function signInWithGoogle(){
   if(!fbAuth){ toast('Internet / Firebase unavailable','fa-triangle-exclamation'); return; }
   const statusEl = $('loginStatusTxt');
-  if(statusEl) statusEl.classList.remove('hidden');
-  try{
+  if(statusEl){ statusEl.textContent = 'Opening Google Account Picker...'; statusEl.classList.remove('hidden'); }
+
+  try {
+    const cap = window.Capacitor;
+    if(cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.SocialLogin){
+      await initNativeSocialLogin();
+      const res = await cap.Plugins.SocialLogin.login({
+        provider: 'google',
+        options: { scopes: ['email', 'profile'] }
+      });
+      const idToken = res && res.result && res.result.idToken;
+      if(!idToken) throw new Error('Google ID Token nahi mila');
+      const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+      await fbAuth.signInWithCredential(credential);
+      return;
+    }
+
+    // Fallback for desktop web browser
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await fbAuth.signInWithPopup(provider);
   } catch(err){
-    try{
-      const provider = new firebase.auth.GoogleAuthProvider();
-      await fbAuth.signInWithRedirect(provider);
-    } catch(e2){
-      if(statusEl) statusEl.classList.add('hidden');
-      toast('Google Login error: ' + (e2.message || 'Try again'),'fa-triangle-exclamation');
-    }
+    if(statusEl) statusEl.classList.add('hidden');
+    toast('Google Login error: ' + (err.message || 'Try again'),'fa-triangle-exclamation');
   }
 }
 
@@ -1952,7 +1979,7 @@ function exportCSV(){
 
 /* ================= INIT ================= */
 (function init(){
-  loadSavedData();
+  loadSavedData(); initNativeSocialLogin();
   applyModeUI();
   renderDashboard(); renderCustomers(); renderBilling(); renderReports();
 
@@ -1982,3 +2009,4 @@ function exportCSV(){
 </script>
 </body>
 </html>
+
