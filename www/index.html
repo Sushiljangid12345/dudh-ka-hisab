@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
@@ -2606,18 +2606,30 @@ async function openDirectWhatsAppChat(custId, periodYM){
   ].filter(Boolean).join('\n');
 
   const encodedText = encodeURIComponent(typeof billTextLines !== 'undefined' ? billTextLines : lines);
+  const isAndroid = /Android/i.test(navigator.userAgent || '') || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const intentUrl = `intent://send?phone=${waNum}&text=${encodedText}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
   const waSchemeUrl = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
+  const webWaUrl = `https://web.whatsapp.com/send?phone=${waNum}&text=${encodedText}`;
 
-  try {
-    window.location.assign(intentUrl);
-    setTimeout(() => {
-      if(document.hasFocus()){
-        window.location.assign(waSchemeUrl);
-      }
-    }, 700);
-  } catch(e){
-    window.location.assign(waSchemeUrl);
+  if (isAndroid) {
+    try {
+      window.location.assign(intentUrl);
+      setTimeout(() => {
+        if (document.hasFocus()) {
+          window.location.assign(waSchemeUrl);
+        }
+      }, 700);
+    } catch (e) {
+      window.location.assign(waSchemeUrl);
+    }
+  } else {
+    const a = document.createElement('a');
+    a.href = webWaUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 }
 
@@ -4095,6 +4107,8 @@ async function resetMobilePinWithVerify(){
 </script>
 </body>
 </html>
+
+
 
 
 
