@@ -1,23 +1,26 @@
-{
-  "name": "dudhkahisab",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "@capacitor-community/contacts": "^8.0.0",
-    "@capacitor/android": "^9.1.1",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/cli": "^9.1.1",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/share": "^9.0.2",
-    "@capgo/capacitor-social-login": "^9.0.2"
-  }
+﻿{
+    "name":  "dudhkahisab",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "index.js",
+    "scripts":  {
+                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1",
+                    "postinstall":  "node -e \"const fs=require(\u0027fs\u0027),p=\u0027node_modules/@capacitor-community/contacts/android/build.gradle\u0027;if(fs.existsSync(p))fs.writeFileSync(p,fs.readFileSync(p,\u0027utf8\u0027).replace(\u0027proguard-android.txt\u0027,\u0027proguard-android-optimize.txt\u0027))\""
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "type":  "commonjs",
+    "dependencies":  {
+                         "@capacitor-community/contacts":  "^8.0.0",
+                         "@capacitor/android":  "^9.1.1",
+                         "@capacitor/app":  "^9.0.2",
+                         "@capacitor/cli":  "^9.1.1",
+                         "@capacitor/core":  "^9.1.1",
+                         "@capacitor/filesystem":  "^9.0.0",
+                         "@capacitor/share":  "^9.0.2",
+                         "@capgo/capacitor-social-login":  "^9.0.2"
+                     }
 }
