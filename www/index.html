@@ -21,8 +21,6 @@
   input,select,textarea{outline:none}input:focus,select:focus,textarea:focus{border-color:#2563eb!important;box-shadow:0 0 0 3px #dbeafe}
   .chip{padding:7px 12px;border-radius:9999px;border:1px solid #e2e8f0;background:#fff;font-size:12px;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap}
   .chip.on{background:#2563eb;color:#fff;border-color:#2563eb}
-  .tabseg{flex:1;padding:9px;border-radius:10px;font-size:13px;font-weight:700;color:#64748b;cursor:pointer}
-  .tabseg.on{background:#2563eb;color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.35)}
   .rowq{width:100%;text-align:center;padding:9px 2px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;font-weight:700;font-size:13px;color:#0f172a}
   dialog::backdrop{background:rgba(15,23,42,.55)}
 
@@ -59,20 +57,32 @@
       <div class="text-center">
         <div class="w-14 h-14 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2.5"><i class="fa-solid fa-glass-water"></i></div>
         <div class="font-black text-[20px] text-slate-800">Welcome to Dudh ka Hisab</div>
-        <div class="text-[12px] text-slate-400 mt-0.5">Apni Dairy ki details bharein</div>
+        <div class="text-[12px] text-slate-400 mt-0.5">Apni Dairy ki details aur default rate bharein</div>
       </div>
       <form onsubmit="return saveDairySetup(event)" class="space-y-3">
         <div>
           <label class="text-[11px] font-bold text-slate-400">DAIRY NAME *</label>
           <input id="setupDairyName" required type="text" placeholder="e.g. Kamdhenu Dairy" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[14px] font-semibold">
         </div>
-        <div>
-          <label class="text-[11px] font-bold text-slate-400">MOBILE NO *</label>
-          <input id="setupDairyPhone" required type="tel" placeholder="e.g. 9876543210" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[14px] font-semibold">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-400">MOBILE NO *</label>
+            <input id="setupDairyPhone" required type="tel" placeholder="9876543210" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-400">PLACE / CITY *</label>
+            <input id="setupDairyPlace" required type="text" placeholder="e.g. Ajmer" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+          </div>
         </div>
-        <div>
-          <label class="text-[11px] font-bold text-slate-400">PLACE / CITY *</label>
-          <input id="setupDairyPlace" required type="text" placeholder="e.g. Jaipur" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[14px] font-semibold">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-400">DEFAULT BUFFALO ₹/L</label>
+            <input id="setupDairyBufRate" required type="number" step="0.5" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-400">DEFAULT COW ₹/L</label>
+            <input id="setupDairyCowRate" required type="number" step="0.5" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+          </div>
         </div>
         <button type="submit" class="w-full bg-[#1266e8] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-600/30 text-[14.5px] mt-1">Save &amp; Start App <i class="fa-solid fa-arrow-right ml-1"></i></button>
       </form>
@@ -219,22 +229,64 @@
     <button onclick="openCustDialog()" class="fixed bottom-[90px] right-4 z-30 bg-blue-600 text-white font-bold text-[13px] px-5 py-3.5 rounded-full shadow-xl shadow-blue-600/40 flex items-center gap-2 active:scale-95 transition"><i class="fa-solid fa-user-plus"></i> Add Customer</button>
   </section>
 
-  <!-- ===== SCREEN: BILLING ===== -->
+  <!-- ===== SCREEN: BILLING (GENERATE BILL + CUSTOMER LIST + TABLE STATEMENT) ===== -->
   <section id="scr-billing" class="screen px-3.5 pt-3.5 space-y-3">
-    <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4">
-      <div class="font-extrabold text-[16px]">Monthly Billing</div>
-      <div class="text-[11.5px] text-slate-400">Pending bill — customer wise due</div>
-      <div class="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
-        <button class="chip on" onclick="setBillFilter('all',this)">All Due</button>
-        <button class="chip" onclick="setBillFilter('due',this)">With Due</button>
-        <button class="chip" onclick="setBillFilter('paid',this)">Paid</button>
+    <!-- Period Bar -->
+    <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-3.5 flex items-center justify-between gap-2">
+      <div>
+        <div class="font-extrabold text-[15px] text-slate-800">Billing Overview</div>
+        <div class="text-[11px] text-slate-400">Period: <span id="billPeriodLbl" class="font-semibold text-slate-600">December-2026</span></div>
       </div>
-      <div id="billList" class="mt-2 divide-y divide-slate-50"></div>
+      <div class="flex items-center gap-1.5">
+        <select id="billMonthSelect" onchange="onBillMonthChange()" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[12px] font-bold text-slate-700"></select>
+        <button onclick="toast('Entry change karne ke baad Regenerate Bill dabayein','fa-circle-info')" class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-info"></i></button>
+      </div>
     </div>
-    <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-[20px] p-4 shadow-lg shadow-blue-600/25">
-      <div class="text-[11px] text-blue-200 font-bold tracking-wide">TOTAL PENDING DUE (THIS MONTH)</div>
-      <div class="text-[26px] font-black mt-0.5" id="grandDue">₹0</div>
-      <button onclick="shareWhatsApp('All pending bills summary')" class="mt-2 bg-[#22c55e] text-white text-[12.5px] font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shadow"><i class="fa-brands fa-whatsapp text-base"></i> WhatsApp Bill Sharing</button>
+
+    <!-- Step 1: Generate Bill Card (shown until generated for selected month) -->
+    <div id="billGenerateCard" class="bg-white rounded-[22px] shadow-sm border border-slate-100 p-5 text-center space-y-4">
+      <div class="w-14 h-14 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mx-auto">
+        <i class="fa-solid fa-file-invoice-dollar"></i>
+      </div>
+      <div class="font-extrabold text-[17px] text-slate-800 leading-snug">
+        Click the below button to generate<br>bill for <span id="genMonthTitle" class="text-blue-600">December-2026</span>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-left flex items-start gap-2.5 text-[11.5px] text-amber-800 font-semibold leading-relaxed">
+        <i class="fa-solid fa-circle-info text-amber-500 mt-0.5 shrink-0"></i>
+        <span>(If you add or change an entry after generating the bill, you must regenerate that customer's bill.)</span>
+      </div>
+      <label class="flex items-start gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3 text-left cursor-pointer">
+        <input id="billAckCheck" type="checkbox" onchange="toggleGenBtnState()" class="w-5 h-5 mt-0.5 accent-blue-600 shrink-0">
+        <span class="text-[12px] font-bold text-slate-700 leading-snug">I understand that I need to regenerate the bill after changing an entry.</span>
+      </label>
+      <button id="btnGenerateBill" disabled onclick="generateMonthBills()" class="w-full py-3.5 rounded-2xl font-extrabold text-[14.5px] bg-slate-200 text-slate-400 transition">
+        Generate Bill for (<span id="genMonthBtnLbl">December-2026</span>)
+      </button>
+    </div>
+
+    <!-- Step 2: Generated Bills List (shown after Generate Bill is clicked) -->
+    <div id="billGeneratedSection" class="hidden space-y-3">
+      <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-extrabold text-[16px]">Monthly Billing</div>
+            <div class="text-[11px] text-slate-400">Customer par tap karke date-wise bill dekhein</div>
+          </div>
+          <button onclick="openRegeneratePrompt()" class="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-xl"><i class="fa-solid fa-rotate mr-1"></i> Regenerate</button>
+        </div>
+        <div class="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
+          <button class="chip on" onclick="setBillFilter('all',this)">All Due</button>
+          <button class="chip" onclick="setBillFilter('due',this)">With Due</button>
+          <button class="chip" onclick="setBillFilter('paid',this)">Paid</button>
+        </div>
+        <div id="billList" class="mt-2 divide-y divide-slate-50"></div>
+      </div>
+
+      <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-[20px] p-4 shadow-lg shadow-blue-600/25">
+        <div class="text-[11px] text-blue-200 font-bold tracking-wide">TOTAL PENDING DUE (<span id="grandDuePeriod">THIS MONTH</span>)</div>
+        <div class="text-[26px] font-black mt-0.5" id="grandDue">₹0</div>
+        <button onclick="shareWhatsApp('All pending bills summary')" class="mt-2 bg-[#22c55e] text-white text-[12.5px] font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shadow"><i class="fa-brands fa-whatsapp text-base"></i> WhatsApp Bill Sharing</button>
+      </div>
     </div>
   </section>
 
@@ -253,11 +305,10 @@
       </div>
     </div>
 
-    <!-- Dairy Profile Edit Card -->
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="flex items-center justify-between">
         <div>
-          <div class="font-extrabold text-[14px] text-slate-800"><i class="fa-solid fa-store text-blue-600 mr-1.5"></i> Dairy Details</div>
+          <div class="font-extrabold text-[14px] text-slate-800"><i class="fa-solid fa-store text-blue-600 mr-1.5"></i> Dairy Details &amp; Default Rate</div>
           <div class="text-[11.5px] text-slate-500 mt-0.5" id="repDairySummary">—</div>
         </div>
         <button onclick="openEditDairySetup()" class="bg-blue-50 text-blue-600 font-bold text-[12px] px-3 py-1.5 rounded-xl"><i class="fa-solid fa-pen mr-1"></i> Edit</button>
@@ -320,9 +371,9 @@
         <span class="w-8 shrink-0"><i class="fa-solid fa-cow text-slate-400 text-sm"></i></span>
         <div class="flex-1 min-w-0">
           <div class="qty-label">Buffalo</div>
-          <div class="text-[10px] text-slate-400">₹<span id="bs-buffalo-rate">80</span> / Liter</div>
+          <div class="text-[10px] text-slate-400">₹<span id="bs-buffalo-rate">70</span> / Liter</div>
         </div>
-        <input id="bs-buffalo-qty" type="number" step="0.25" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
+        <input id="bs-buffalo-qty" type="number" step="0.05" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
       </div>
       <div class="qty-card mt-2">
         <span class="w-8 shrink-0"><i class="fa-solid fa-cow text-amber-400 text-sm"></i></span>
@@ -330,7 +381,7 @@
           <div class="qty-label">Cow</div>
           <div class="text-[10px] text-slate-400">₹<span id="bs-cow-rate">70</span> / Liter</div>
         </div>
-        <input id="bs-cow-qty" type="number" step="0.25" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
+        <input id="bs-cow-qty" type="number" step="0.05" min="0" placeholder="Quantity" class="qty-input mt-1" oninput="calcEntryTotal()">
       </div>
     </div>
 
@@ -353,36 +404,146 @@
     <button class="bs-save-btn" onclick="saveSheetEntry()"><i class="fa-solid fa-floppy-disk mr-2"></i> Save Entry</button>
   </div>
 
-  <!-- ===== DIALOG: ADD / EDIT CUSTOMER ===== -->
-  <dialog id="custDlg" class="rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0">
-    <form method="dialog" class="p-5 space-y-3" onsubmit="return saveCustomer(event)">
-      <div class="flex items-center justify-between"><div class="font-extrabold text-[16px]" id="custDlgTitle">Add Customer</div><button type="button" onclick="document.getElementById('custDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button></div>
+  <!-- ===== DIALOG: ADD / EDIT CUSTOMER (WITH MILK PLAN + HELP + SPECIFIC PRICING) ===== -->
+  <dialog id="custDlg" class="rounded-3xl p-0 w-[94vw] max-w-[410px] shadow-2xl border-0">
+    <form method="dialog" class="p-4 space-y-3 max-h-[90dvh] overflow-y-auto" onsubmit="return saveCustomer(event)">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="font-extrabold text-[16px]" id="custDlgTitle">Add Customer</div>
+        <button type="button" onclick="document.getElementById('custDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
       <input type="hidden" id="fId">
-      <div><label class="text-[11px] font-bold text-slate-400">CARD NO *</label><input id="fCard" required type="text" placeholder="e.g. 1" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold"></div>
-      <div><label class="text-[11px] font-bold text-slate-400">NAME *</label><input id="fName" required type="text" placeholder="Customer name" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold"></div>
+
+      <div class="grid grid-cols-[84px_1fr] gap-2">
+        <div>
+          <label class="text-[10.5px] font-bold text-slate-400">CARD NO *</label>
+          <input id="fCard" required type="text" placeholder="1" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-bold text-center">
+        </div>
+        <div>
+          <label class="text-[10.5px] font-bold text-slate-400">CUSTOMER NAME *</label>
+          <input id="fName" required type="text" placeholder="Customer name" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 gap-2">
-        <div><label class="text-[11px] font-bold text-slate-400">MOBILE</label><input id="fPhone" type="tel" placeholder="9876543210" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold"></div>
-        <div><label class="text-[11px] font-bold text-slate-400">ADDRESS</label><input id="fAddr" type="text" placeholder="Area / Road" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold"></div>
+        <div>
+          <label class="text-[10.5px] font-bold text-slate-400">MOBILE</label>
+          <input id="fPhone" type="tel" placeholder="9876543210" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold">
+        </div>
+        <div>
+          <label class="text-[10.5px] font-bold text-slate-400">ADDRESS (OPTIONAL)</label>
+          <input id="fAddr" type="text" placeholder="Area / Road" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold">
+        </div>
       </div>
-      <div id="rateFieldsLoose" class="grid grid-cols-2 gap-2">
-        <div><label class="text-[11px] font-bold text-slate-400">BUFFALO RATE ₹/L</label><input id="fBufRate" type="number" step="0.5" value="80" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold"></div>
-        <div><label class="text-[11px] font-bold text-slate-400">COW RATE ₹/L</label><input id="fCowRate" type="number" step="0.5" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold"></div>
+
+      <!-- Milk Plan Card (Morning & Evening) -->
+      <div class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="text-[12.5px] font-extrabold text-slate-800 border-l-4 border-blue-600 pl-2">
+            Milk Plan <span class="text-amber-500 text-[11px] font-bold">At least one (required)</span>
+          </div>
+          <button type="button" onclick="$('mlHelpDlg').showModal()" class="border border-blue-300 bg-white text-blue-600 text-[11px] font-bold px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-xs">
+            <i class="fa-solid fa-circle-info"></i> Help
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 divide-x divide-slate-200">
+          <!-- Morning Plan -->
+          <div class="space-y-2">
+            <div class="text-[12px] font-extrabold text-amber-500 flex items-center gap-1.5"><i class="fa-solid fa-sun"></i> Morning</div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700">Buffalo</label>
+              <input id="fPlanAMBuf" type="number" step="0.05" min="0" placeholder="Quantity" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700">Cow</label>
+              <input id="fPlanAMCow" type="number" step="0.05" min="0" placeholder="Quantity" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold">
+            </div>
+          </div>
+
+          <!-- Evening Plan -->
+          <div class="pl-3 space-y-2">
+            <div class="text-[12px] font-extrabold text-blue-600 flex items-center gap-1.5"><i class="fa-solid fa-moon"></i> Evening</div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700">Buffalo</label>
+              <input id="fPlanPMBuf" type="number" step="0.05" min="0" placeholder="Quantity" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700">Cow</label>
+              <input id="fPlanPMCow" type="number" step="0.05" min="0" placeholder="Quantity" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold">
+            </div>
+          </div>
+        </div>
       </div>
+
+      <!-- Customer Price (Optional) -->
+      <div id="rateFieldsLoose" class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 space-y-2">
+        <div class="text-[12.5px] font-extrabold text-slate-800 border-l-4 border-blue-600 pl-2">Customer Price (Optional)</div>
+        <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+          <input type="radio" name="priceMode" value="dairy" checked onchange="toggleCustomPriceInputs()" class="mt-1 w-4 h-4 accent-blue-600">
+          <div>
+            <div class="text-[12.5px] font-bold text-slate-800">Same as Dairy Milk Price</div>
+            <div class="text-[11.5px] text-slate-500 mt-0.5">Buffalo : <b id="dairyDefaultBufLbl">₹70.00</b> &nbsp; Cow : <b id="dairyDefaultCowLbl">₹70.00</b></div>
+          </div>
+        </label>
+        <label class="flex items-center gap-2.5 cursor-pointer pt-1">
+          <input type="radio" name="priceMode" value="custom" onchange="toggleCustomPriceInputs()" class="w-4 h-4 accent-blue-600">
+          <span class="text-[12.5px] font-bold text-slate-800">Customer Specific Pricing</span>
+        </label>
+        <div id="customRateInputs" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <div><label class="text-[10.5px] font-bold text-slate-400">BUFFALO RATE ₹/L</label><input id="fBufRate" type="number" step="0.5" value="70" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold"></div>
+          <div><label class="text-[10.5px] font-bold text-slate-400">COW RATE ₹/L</label><input id="fCowRate" type="number" step="0.5" value="70" class="w-full mt-1 p-2.5 border border-slate-200 rounded-xl bg-white text-[13px] font-semibold"></div>
+        </div>
+      </div>
+
       <div id="rateFieldsPacked" class="hidden">
         <label class="text-[11px] font-bold text-slate-400">DEFAULT VARIANT</label>
         <select id="fVariant" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold"></select>
       </div>
+
       <label class="flex items-center gap-2 text-[12.5px] font-semibold text-slate-600"><input type="checkbox" id="fActive" checked class="w-4 h-4 accent-blue-600"> Active customer</label>
-      <button class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-blue-600/25"><i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Customer</button>
+      <button class="w-full bg-[#16a34a] text-white font-bold py-3.5 rounded-full shadow-md shadow-green-600/25 text-[15px]"><i class="fa-solid fa-floppy-disk mr-1.5"></i> Save</button>
     </form>
   </dialog>
 
-  <!-- ===== DIALOG: CUSTOMER HOLIDAY (FROM 3-DOT MENU) ===== -->
+  <!-- ===== DIALOG: LITERS TO ML HELP POPUP ===== -->
+  <dialog id="mlHelpDlg" class="rounded-3xl p-0 w-[86vw] max-w-[330px] shadow-2xl border-0">
+    <div class="p-4 space-y-3">
+      <div class="grid grid-cols-2 bg-blue-50 text-blue-600 font-extrabold text-[12.5px] px-3.5 py-2.5 rounded-xl">
+        <span>Liters (L)</span>
+        <span>Milli Liters (ML)</span>
+      </div>
+      <div class="divide-y divide-slate-100 text-[13.5px] font-semibold text-slate-700 px-2">
+        <div class="grid grid-cols-2 py-2"><span>0.2 L</span><span>200 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>0.25 L</span><span>250 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>0.5 L</span><span>500 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>0.75 L</span><span>750 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>1.5 L</span><span>1500 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>2.5 L</span><span>2500 ML</span></div>
+        <div class="grid grid-cols-2 py-2"><span>5.0 L</span><span>5000 ML</span></div>
+      </div>
+      <div class="flex justify-end pt-1">
+        <button type="button" onclick="document.getElementById('mlHelpDlg').close()" class="px-6 py-2 rounded-full border border-slate-200 text-blue-600 font-extrabold text-[13px] bg-white shadow-sm">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== DIALOG: CUSTOMER PROFILE ===== -->
+  <dialog id="profileDlg" class="rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0">
+    <div class="p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="font-extrabold text-[16px]">Customer Profile</div>
+        <button onclick="document.getElementById('profileDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="profileBody" class="space-y-2.5 text-[13px]"></div>
+    </div>
+  </dialog>
+
+  <!-- ===== DIALOG: CUSTOMER HOLIDAY & LIST (FROM 3-DOT MENU) ===== -->
   <dialog id="holidayDlg" class="rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0">
     <form method="dialog" class="p-5 space-y-3" onsubmit="return saveCustomerHoliday(event)">
       <div class="flex items-center justify-between">
         <div>
-          <div class="font-extrabold text-[16px]">Set Customer Holiday</div>
+          <div class="font-extrabold text-[16px]">Add Holiday &amp; List</div>
           <div class="text-[11.5px] text-slate-400" id="holCustLabel">Customer</div>
         </div>
         <button type="button" onclick="document.getElementById('holidayDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
@@ -396,27 +557,86 @@
         <label class="text-[11px] font-bold text-slate-400">REASON *</label>
         <input id="holReason" required type="text" placeholder="e.g. Out of station / Milk not needed" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
       </div>
-      <div id="holExistingList" class="space-y-1.5 max-h-32 overflow-y-auto"></div>
+      <div id="holExistingList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
       <button type="submit" class="w-full bg-orange-500 text-white font-bold py-3.5 rounded-xl shadow-md shadow-orange-500/25"><i class="fa-solid fa-calendar-xmark mr-1.5"></i> Save Holiday</button>
     </form>
   </dialog>
 
-  <!-- ===== DIALOG: CUSTOMER BILL ===== -->
-  <dialog id="billDlg" class="rounded-3xl p-0 w-[94vw] max-w-[400px] shadow-2xl border-0">
+  <!-- ===== DIALOG: VIEW LEDGER ===== -->
+  <dialog id="ledgerDlg" class="rounded-3xl p-0 w-[94vw] max-w-[400px] shadow-2xl border-0">
     <div class="p-5 space-y-3 max-h-[86dvh] overflow-y-auto">
-      <div class="flex items-start justify-between">
-        <div><div class="font-extrabold text-[16px]" id="billName">—</div><div class="text-[11.5px] text-slate-400" id="billSub">—</div></div>
-        <button onclick="document.getElementById('billDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 shrink-0"><i class="fa-solid fa-xmark"></i></button>
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-[16px]" id="ledgerTitle">Customer Ledger</div>
+          <div class="text-[11px] text-slate-400" id="ledgerSub">Complete History</div>
+        </div>
+        <button onclick="document.getElementById('ledgerDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div id="billRows" class="divide-y divide-slate-50 text-[12.5px]"></div>
-      <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-1 text-[12.5px]">
-        <div class="flex justify-between"><span class="text-slate-500" id="billQtyLbl">Total Milk</span><b id="billQty">0 L</b></div>
-        <div class="flex justify-between"><span class="text-slate-500">Paid (advance)</span><b class="text-green-600" id="billPaid">₹0</b></div>
-        <div class="flex justify-between text-[14px] border-t border-slate-200 pt-1.5"><span class="font-bold">Balance Due</span><b class="text-orange-600" id="billDue">₹0</b></div>
+      <div id="ledgerBody" class="space-y-2 text-[12.5px]"></div>
+    </div>
+  </dialog>
+
+  <!-- ===== DIALOG: ADVANCE PAYMENT ===== -->
+  <dialog id="advPayDlg" class="rounded-3xl p-0 w-[92vw] max-w-[380px] shadow-2xl border-0">
+    <form method="dialog" class="p-5 space-y-3" onsubmit="return saveAdvancePayment(event)">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-[16px]">Advance / Payment</div>
+          <div class="text-[11.5px] text-slate-400" id="advCustLabel">Customer</div>
+        </div>
+        <button type="button" onclick="document.getElementById('advPayDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <input type="hidden" id="advCustId">
+      <div>
+        <label class="text-[11px] font-bold text-slate-400">AMOUNT RECEIVED (₹) *</label>
+        <input id="advAmount" required type="number" step="1" min="1" placeholder="e.g. 500" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[15px] font-extrabold">
+      </div>
+      <div>
+        <label class="text-[11px] font-bold text-slate-400">NOTE (OPTIONAL)</label>
+        <input id="advNote" type="text" placeholder="e.g. Cash / UPI advance" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13px] font-semibold">
+      </div>
+      <button type="submit" class="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-green-600/25"><i class="fa-solid fa-indian-rupee-sign mr-1.5"></i> Save Payment</button>
+    </form>
+  </dialog>
+
+  <!-- ===== DIALOG: CUSTOMER GENERATED BILL (TABLE: TILL DATE WISE MILK + AMOUNT + TOTALS) ===== -->
+  <dialog id="billDlg" class="rounded-3xl p-0 w-[95vw] max-w-[420px] shadow-2xl border-0">
+    <div class="p-4 space-y-3 max-h-[88dvh] overflow-y-auto">
+      <!-- Top Header: Customer Name & Mobile No -->
+      <div class="bg-[#1266e8] text-white rounded-2xl p-3.5 flex items-start justify-between">
+        <div>
+          <div class="text-[10.5px] uppercase tracking-wider text-blue-200 font-bold" id="billDairyTitle">Milk Bill Statement</div>
+          <div class="font-black text-[17px] leading-tight mt-0.5" id="billName">—</div>
+          <div class="text-[12px] text-blue-100 mt-0.5" id="billSub">—</div>
+        </div>
+        <button onclick="document.getElementById('billDlg').close()" class="w-8 h-8 bg-white/15 rounded-full text-white shrink-0"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Table: Till Date Wise Milk Entry & Amount -->
+      <div class="border border-slate-200 rounded-2xl overflow-hidden">
+        <table class="w-full text-left border-collapse text-[12px]">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600 font-extrabold border-b border-slate-200">
+              <th class="py-2.5 px-3">Date</th>
+              <th class="py-2.5 px-2">Milk Entry</th>
+              <th class="py-2.5 px-3 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="billRows" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <!-- Bottom Summary: Total Milk & Total Amount -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-[13px]">
+        <div class="flex justify-between"><span class="text-slate-500 font-semibold" id="billQtyLbl">Total Milk</span><b class="text-slate-800" id="billQty">0 L</b></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-semibold">Total Amount</span><b class="text-slate-800" id="billTotalAmt">₹0</b></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-semibold">Paid / Advance</span><b class="text-green-600" id="billPaid">₹0</b></div>
+        <div class="flex justify-between text-[15px] border-t border-slate-200 pt-2"><span class="font-extrabold text-slate-800">Balance Due</span><b class="text-orange-600" id="billDue">₹0</b></div>
+      </div>
+
       <div class="flex gap-2">
-        <button onclick="receivePayment()" class="flex-1 bg-green-600 text-white font-bold text-[13px] py-3 rounded-xl"><i class="fa-solid fa-indian-rupee-sign mr-1"></i> Payment Received</button>
-        <button onclick="shareBillWA()" class="flex-1 bg-[#22c55e] text-white font-bold text-[13px] py-3 rounded-xl"><i class="fa-brands fa-whatsapp mr-1"></i> Send on WhatsApp</button>
+        <button onclick="receivePayment()" class="flex-1 bg-green-600 text-white font-bold text-[13px] py-3 rounded-xl"><i class="fa-solid fa-indian-rupee-sign mr-1"></i> Mark Paid</button>
+        <button onclick="shareBillWA()" class="flex-1 bg-[#22c55e] text-white font-bold text-[13px] py-3 rounded-xl shadow-md shadow-green-500/25"><i class="fa-brands fa-whatsapp mr-1"></i> Send Bill</button>
       </div>
     </div>
   </dialog>
@@ -427,15 +647,16 @@
 
 <script>
 /* ================= STATE ================= */
-const STORAGE_KEY = 'dudh_ka_hisab_v2';
+const STORAGE_KEY = 'dudh_ka_hisab_v3';
 const todayISO = new Date().toISOString().slice(0,10);
 let mode = 'loose';
 let billFilter = 'all';
 let dayOffset = 0;
 let billCustId = null;
 let openMenuCustId = null;
+let selectedBillMonth = todayISO.slice(0,7);
 
-let dairyInfo = null; // { name, phone, place }
+let dairyInfo = null; // { name, phone, place, bufRate, cowRate }
 let customers = [];   // 0 default customers
 let variants = [
   {id:1, name:'Gold', sub:'Premium Milk', size:'500ml', price:35, color:'text-amber-600 bg-amber-50', icon:'fa-droplet'},
@@ -447,11 +668,15 @@ let variants = [
 let entries = [];
 let packetSales = [];
 let payments = {};
+let paymentHistory = []; // { id, cust, date, amount, note }
 let customerHolidays = []; // { id, cust, date, reason }
+let generatedMonths = {}; // { '2026-12': true }
 
 function persistData(){
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({dairyInfo, customers, entries, packetSales, payments, customerHolidays, mode}));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      dairyInfo, customers, entries, packetSales, payments, paymentHistory, customerHolidays, generatedMonths, mode
+    }));
   }catch(e){}
 }
 function loadSavedData(){
@@ -464,7 +689,9 @@ function loadSavedData(){
     if(Array.isArray(saved.entries)) entries = saved.entries;
     if(Array.isArray(saved.packetSales)) packetSales = saved.packetSales;
     if(saved.payments && typeof saved.payments === 'object') payments = saved.payments;
+    if(Array.isArray(saved.paymentHistory)) paymentHistory = saved.paymentHistory;
     if(Array.isArray(saved.customerHolidays)) customerHolidays = saved.customerHolidays;
+    if(saved.generatedMonths && typeof saved.generatedMonths === 'object') generatedMonths = saved.generatedMonths;
     if(saved.mode) mode = saved.mode;
   }catch(e){}
 }
@@ -488,8 +715,10 @@ function saveDairySetup(ev){
   const name = $('setupDairyName').value.trim();
   const phone = $('setupDairyPhone').value.trim();
   const place = $('setupDairyPlace').value.trim();
+  const bufRate = parseFloat($('setupDairyBufRate').value) || 70;
+  const cowRate = parseFloat($('setupDairyCowRate').value) || 70;
   if(!name || !phone || !place) return false;
-  dairyInfo = { name, phone, place };
+  dairyInfo = { name, phone, place, bufRate, cowRate };
   persistData();
   $('setupOverlay').classList.add('hidden');
   applyDairyHeader();
@@ -501,18 +730,20 @@ function openEditDairySetup(){
     $('setupDairyName').value = dairyInfo.name || '';
     $('setupDairyPhone').value = dairyInfo.phone || '';
     $('setupDairyPlace').value = dairyInfo.place || '';
+    $('setupDairyBufRate').value = dairyInfo.bufRate || 70;
+    $('setupDairyCowRate').value = dairyInfo.cowRate || 70;
   }
   $('setupOverlay').classList.remove('hidden');
 }
 function applyDairyHeader(){
-  const d = dairyInfo || { name: 'My Dairy', phone: '', place: '' };
+  const d = dairyInfo || { name: 'My Dairy', phone: '', place: '', bufRate: 70, cowRate: 70 };
   $('hdrDairyName').textContent = d.name;
   const parts = [];
   if(d.place) parts.push(d.place);
   if(d.phone) parts.push(d.phone);
   $('hdrDairyMeta').textContent = parts.length ? parts.join(' · ') : 'Dashboard';
   if($('repDairySummary')){
-    $('repDairySummary').textContent = `${d.name}${d.place ? ' · ' + d.place : ''}${d.phone ? ' · ' + d.phone : ''}`;
+    $('repDairySummary').textContent = `${d.name}${d.place ? ' · ' + d.place : ''}${d.phone ? ' · ' + d.phone : ''} (Buf ₹${d.bufRate||70}, Cow ₹${d.cowRate||70})`;
   }
 }
 
@@ -537,6 +768,10 @@ function fmtDate(iso){
 function fmtShort(iso){
   const d = new Date(iso+'T00:00:00');
   return d.toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short'});
+}
+function fmtMonthYear(ym){
+  const d = new Date(ym + '-01T00:00:00');
+  return d.toLocaleDateString('en-IN',{month:'long', year:'numeric'}).replace(' ','-');
 }
 function entriesOn(date){ return entries.filter(e=>e.date===date); }
 function totalsFor(list){
@@ -584,26 +819,47 @@ let entryCow = '';
 let entryExtra = 0;
 let entryIsHoliday = false;
 
-function openAddEntrySheet(custId){
+function openAddEntrySheet(custId, preferredShift){
   activeEntryCustomerId = custId;
   const c = custById(custId);
   $('bs-card-no').textContent = c.card;
   $('bs-card-name').textContent = c.name;
   $('bs-date-input').value = entryDate;
   $('bs-date-label').textContent = fmtDate(entryDate);
-  $('bs-shift-am').classList.add('active'); $('bs-shift-pm').classList.remove('active');
-  entryShift = 'AM';
-  entryBuffalo=''; entryCow=''; entryExtra=0;
-  entryIsHoliday=false;
-  $('bs-holiday-badge').textContent='Holiday';
-  $('bs-buffalo-qty').value=''; $('bs-cow-qty').value=''; $('bs-extra-amt').value='';
+  entryShift = preferredShift || 'AM';
+  $('bs-shift-am').classList.toggle('active', entryShift==='AM');
+  $('bs-shift-pm').classList.toggle('active', entryShift==='PM');
+  entryIsHoliday = false;
+  $('bs-holiday-badge').textContent = 'Holiday';
   $('bs-buffalo-rate').textContent = c.bufRate;
   $('bs-cow-rate').textContent = c.cowRate;
   $('bs-extra-row').classList.add('hidden');
-  calcEntryTotal();
+  prefillEntrySheetFromPlanOrExisting();
   $('sheetBackdrop').classList.add('open');
   $('entrySheet').classList.add('open');
   document.body.style.overflow='hidden';
+}
+
+function prefillEntrySheetFromPlanOrExisting(){
+  const c = custById(activeEntryCustomerId);
+  if(!c) return;
+  const ex = entries.find(e=>e.cust===activeEntryCustomerId && e.date===entryDate && e.shift===entryShift);
+  if(ex){
+    $('bs-buffalo-qty').value = ex.buf || '';
+    $('bs-cow-qty').value = ex.cow || '';
+    $('bs-extra-amt').value = ex.extra || '';
+    if(ex.extra>0) $('bs-extra-row').classList.remove('hidden');
+  } else if(c.plan){
+    const p = entryShift==='AM' ? (c.plan.am||{}) : (c.plan.pm||{});
+    $('bs-buffalo-qty').value = p.buf || '';
+    $('bs-cow-qty').value = p.cow || '';
+    $('bs-extra-amt').value = '';
+  } else {
+    $('bs-buffalo-qty').value = '';
+    $('bs-cow-qty').value = '';
+    $('bs-extra-amt').value = '';
+  }
+  calcEntryTotal();
 }
 
 function closeSheet(){
@@ -616,13 +872,13 @@ function setEntryShift(s){
   entryShift=s;
   $('bs-shift-am').classList.toggle('active', s==='AM');
   $('bs-shift-pm').classList.toggle('active', s==='PM');
-  calcEntryTotal();
+  prefillEntrySheetFromPlanOrExisting();
 }
 function openEntryDatePicker(){ $('bs-date-input').showPicker&&$('bs-date-input').showPicker(); }
 function setEntryDate(){
   entryDate = $('bs-date-input').value || todayISO;
   $('bs-date-label').textContent = fmtDate(entryDate);
-  calcEntryTotal();
+  prefillEntrySheetFromPlanOrExisting();
 }
 function toggleEntryHoliday(){
   entryIsHoliday = !entryIsHoliday;
@@ -714,7 +970,7 @@ function renderDashboard(){
 function cycleDay(){ dayOffset = dayOffset===0 ? -1 : 0; renderDashboard(); toast(dayOffset===0?'Today ka overview':'Yesterday ka overview','fa-calendar-days'); }
 function deleteEntry(id){ entries = entries.filter(e=>e.id!==id); persistData(); renderDashboard(); renderCustomers(); toast('Entry delete ho gayi','fa-trash-can'); }
 
-/* ================= CUSTOMERS & 3-DOT HOLIDAY MENU ================= */
+/* ================= CUSTOMERS & 6-OPTION 3-DOT MENU ================= */
 function toggleCustMenu(ev, custId){
   ev.stopPropagation();
   openMenuCustId = (openMenuCustId === custId) ? null : custId;
@@ -727,8 +983,35 @@ document.addEventListener('click', ()=>{
   }
 });
 
+function openProfileDialog(custId){
+  openMenuCustId = null;
+  renderCustomers();
+  const c = custById(custId);
+  if(!c) return;
+  const am = (c.plan && c.plan.am) ? c.plan.am : {buf:0, cow:0};
+  const pm = (c.plan && c.plan.pm) ? c.plan.pm : {buf:0, cow:0};
+  $('profileBody').innerHTML = `
+    <div class="bg-blue-50 rounded-2xl p-3.5 flex items-center gap-3">
+      <span class="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-[17px] flex items-center justify-center">${c.card}</span>
+      <div><div class="font-extrabold text-[15px] text-slate-800">${c.name}</div><div class="text-[11.5px] text-slate-500">${c.phone||'No mobile'} ${c.addr?'· '+c.addr:''}</div></div>
+    </div>
+    <div class="bg-slate-50 rounded-2xl p-3 space-y-1.5 text-[12px]">
+      <div class="font-bold text-slate-500">DAILY MILK PLAN</div>
+      <div class="flex justify-between"><span>☀️ Morning:</span><b>Buffalo ${num(am.buf)} L · Cow ${num(am.cow)} L</b></div>
+      <div class="flex justify-between"><span>🌙 Evening:</span><b>Buffalo ${num(pm.buf)} L · Cow ${num(pm.cow)} L</b></div>
+    </div>
+    <div class="bg-slate-50 rounded-2xl p-3 space-y-1.5 text-[12px]">
+      <div class="font-bold text-slate-500">PRICING (${c.customPrice?'Customer Specific':'Same as Dairy'})</div>
+      <div class="flex justify-between"><span>Buffalo Rate:</span><b>${inr2(c.bufRate)} / L</b></div>
+      <div class="flex justify-between"><span>Cow Rate:</span><b>${inr2(c.cowRate)} / L</b></div>
+    </div>
+  `;
+  $('profileDlg').showModal();
+}
+
 function openHolidayDialog(custId){
   openMenuCustId = null;
+  renderCustomers();
   const c = custById(custId);
   if(!c) return;
   $('holCustId').value = c.id;
@@ -761,7 +1044,7 @@ function saveCustomerHoliday(ev){
   persistData();
   $('holidayDlg').close();
   renderCustomers();
-  toast('Holiday set ho gayi!','fa-calendar-xmark');
+  toast('Holiday save ho gayi!','fa-calendar-xmark');
   return false;
 }
 
@@ -773,10 +1056,84 @@ function deleteCustomerHoliday(holId, custId){
   toast('Holiday hata di gayi','fa-trash-can');
 }
 
-function customerToday(c, shiftType){
-  const e = entries.find(x=>x.cust===c.id && x.date===todayISO && x.shift===shiftType);
-  return e || null;
+function openLedgerDialog(custId){
+  openMenuCustId = null;
+  renderCustomers();
+  const c = custById(custId);
+  if(!c) return;
+  $('ledgerTitle').textContent = `${c.name} — Ledger`;
+  $('ledgerSub').textContent = `Card No: ${c.card}${c.phone?' · '+c.phone:''}`;
+  const cEntries = entries.filter(e=>e.cust===custId).sort((a,b)=>b.date.localeCompare(a.date));
+  const cPays = paymentHistory.filter(p=>p.cust===custId).sort((a,b)=>b.date.localeCompare(a.date));
+  let html = `<div class="font-bold text-[11px] text-slate-400">MILK ENTRIES (${cEntries.length})</div>`;
+  html += cEntries.length ? cEntries.map(e=>`
+    <div class="flex justify-between items-center bg-slate-50 rounded-xl px-3 py-2">
+      <span><b>${fmtShort(e.date)}</b> (${e.shift})<span class="block text-[11px] text-slate-500">${e.buf?'Buf '+num(e.buf)+'L ':''}${e.cow?'Cow '+num(e.cow)+'L':''}</span></span>
+      <b class="text-slate-800">${inr2(entryAmount(e))}</b>
+    </div>`).join('') : `<p class="text-slate-400 text-[12px]">Koi milk entry nahi hai.</p>`;
+  html += `<div class="font-bold text-[11px] text-slate-400 pt-2">PAYMENTS / ADVANCE (${cPays.length})</div>`;
+  html += cPays.length ? cPays.map(p=>`
+    <div class="flex justify-between items-center bg-green-50 rounded-xl px-3 py-2">
+      <span><b class="text-green-800">${fmtShort(p.date)}</b><span class="block text-[11px] text-green-700">${p.note||'Payment'}</span></span>
+      <b class="text-green-700">+${inr2(p.amount)}</b>
+    </div>`).join('') : `<p class="text-slate-400 text-[12px]">Koi payment record nahi hai.</p>`;
+  $('ledgerBody').innerHTML = html;
+  $('ledgerDlg').showModal();
 }
+
+function openAdvanceDialog(custId){
+  openMenuCustId = null;
+  renderCustomers();
+  const c = custById(custId);
+  if(!c) return;
+  $('advCustId').value = c.id;
+  $('advCustLabel').textContent = `${c.name} (Card No: ${c.card})`;
+  $('advAmount').value = '';
+  $('advNote').value = '';
+  $('advPayDlg').showModal();
+}
+
+function saveAdvancePayment(ev){
+  ev.preventDefault();
+  const custId = parseInt($('advCustId').value);
+  const amt = parseFloat($('advAmount').value)||0;
+  const note = $('advNote').value.trim();
+  if(!custId || amt<=0) return false;
+  payments[custId] = (payments[custId]||0) + amt;
+  paymentHistory.push({ id: Date.now(), cust: custId, date: todayISO, amount: amt, note: note || 'Advance Payment' });
+  persistData();
+  $('advPayDlg').close();
+  renderCustomers(); renderBilling(); renderReports();
+  toast(`${inr(amt)} payment save ho gaya ✓`);
+  return false;
+}
+
+function deleteCustomer(custId){
+  openMenuCustId = null;
+  const c = custById(custId);
+  if(!c) return;
+  if(!confirm(`Kya aap "${c.name}" (Card ${c.card}) ko delete karna chahte hain?`)) { renderCustomers(); return; }
+  customers = customers.filter(x=>x.id!==custId);
+  entries = entries.filter(e=>e.cust!==custId);
+  customerHolidays = customerHolidays.filter(h=>h.cust!==custId);
+  delete payments[custId];
+  persistData();
+  renderDashboard(); renderCustomers(); renderBilling(); renderReports();
+  toast('Customer delete ho gaya','fa-trash-can');
+}
+
+function customerToday(c, shiftType){
+  return entries.find(x=>x.cust===c.id && x.date===todayISO && x.shift===shiftType) || null;
+}
+
+function planText(p){
+  if(!p) return '-';
+  const parts = [];
+  if(p.buf>0) parts.push(`Buffalo: ${num(p.buf)} (L)`);
+  if(p.cow>0) parts.push(`Cow: ${num(p.cow)} (L)`);
+  return parts.length ? parts.join(', ') : '-';
+}
+
 function renderCustomers(){
   const q = ($('custSearch').value||'').toLowerCase().trim();
   const act = customers.filter(c=>c.active);
@@ -791,35 +1148,38 @@ function renderCustomers(){
   $('custHint').textContent = q ? list.length+' mile' : '';
   $('customerList').innerHTML = list.length ? list.map(c=>{
     const m = customerToday(c,'AM'), ev = customerToday(c,'PM');
-    const due = custDue(c.id);
+    const due = custDue(c.id, todayISO.slice(0,7));
     const todayHol = customerHolidays.find(h=>h.cust===c.id && h.date===todayISO);
     const latestHol = customerHolidays.filter(h=>h.cust===c.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
-    const milkLine = e => e ? ((e.buf?`🐃 ${num(e.buf)} L`:'') + (e.buf&&e.cow?' · ':'') + (e.cow?`🐄 ${num(e.cow)} L`:'') || '—') : '<span class="text-slate-300">—</span>';
+    const amDisp = m ? ((m.buf?`Buffalo: ${num(m.buf)} (L)`:'') + (m.buf&&m.cow?', ':'') + (m.cow?`Cow: ${num(m.cow)} (L)`:'') || '-') : planText(c.plan?.am);
+    const pmDisp = ev ? ((ev.buf?`Buffalo: ${num(ev.buf)} (L)`:'') + (ev.buf&&ev.cow?', ':'') + (ev.cow?`Cow: ${num(ev.cow)} (L)`:'') || '-') : planText(c.plan?.pm);
     return `<article class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-3.5 relative">
-      <div class="flex items-center gap-3">
+      <div class="flex items-start gap-3">
         <span class="w-12 h-12 shrink-0 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col items-center justify-center"><b class="text-blue-700 text-[16px] leading-none">${c.card}</b><span class="text-[8.5px] text-slate-400 font-semibold">Card No</span></span>
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-2"><b class="truncate text-[14.5px]">${c.name}</b>${c.active?'':'<span class="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-bold">INACTIVE</span>'}</span>
-          <span class="block text-[11px] text-slate-400 truncate">${c.addr||'No address provided'}${c.phone?' · '+c.phone:''}</span>
+          <span class="block text-[11px] text-slate-400 truncate">${c.addr||'No address'}</span>
+          ${c.phone?`<span class="block text-[11px] text-slate-500 mt-0.5"><i class="fa-solid fa-phone text-[10px] mr-1 text-slate-400"></i>${c.phone}</span>`:''}
         </span>
-        <span class="text-right shrink-0">
-          <span class="block text-[10px] text-slate-400">Today Morning Milk :</span>
-          <button onclick="openAddEntrySheet(${c.id})" class="text-[11.5px] font-bold ${m?'text-green-600':'text-blue-600'}">${m?'✓ Done':'Add'} ›</button>
-        </span>
+        <button onclick="openAddEntrySheet(${c.id})" class="text-[11.5px] font-bold text-slate-700 shrink-0 mt-0.5">Edit milk entry &rsaquo;</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mt-3 text-[11.5px]">
-        <div class="bg-slate-50 rounded-xl px-2.5 py-2"><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i> Morning</div><b class="text-[12px]">${milkLine(m)}</b></div>
-        <div class="bg-slate-50 rounded-xl px-2.5 py-2"><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-moon text-indigo-400"></i> Evening</div><b class="text-[12px]">${milkLine(ev)}</b></div>
+      <div class="grid grid-cols-2 gap-2 mt-3 text-[11.5px] border-t border-slate-100 pt-2.5">
+        <div><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i> Morning</div><b class="text-[12px] text-slate-800">${amDisp}</b></div>
+        <div><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-moon text-indigo-400"></i> Evening</div><b class="text-[12px] text-slate-800">${pmDisp}</b></div>
       </div>
       <div class="flex items-center gap-2 mt-3 relative">
-        <button onclick="openAddEntrySheet(${c.id})" class="flex-1 bg-blue-600 text-white font-bold text-[12.5px] py-2.5 rounded-xl shadow-md shadow-blue-600/25"><i class="fa-solid fa-plus mr-1"></i> Add Entry</button>
-        <button onclick="openBill(${c.id})" class="border border-slate-200 text-slate-600 font-bold text-[12.5px] px-4 py-2.5 rounded-xl bg-white">Bill</button>
+        <button onclick="openAddEntrySheet(${c.id})" class="flex-1 bg-blue-600 text-white font-bold text-[12.5px] py-2.5 rounded-full shadow-md shadow-blue-600/25"><i class="fa-solid fa-plus mr-1"></i> Add Entry</button>
+        <button onclick="openBill(${c.id}, todayISO.slice(0,7))" class="border border-slate-200 text-slate-700 font-bold text-[12.5px] px-4 py-2.5 rounded-full bg-white">Bill</button>
         <div class="relative">
-          <button onclick="toggleCustMenu(event,${c.id})" class="w-9 h-9 rounded-xl border border-slate-200 text-slate-500 flex items-center justify-center bg-white"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+          <button onclick="toggleCustMenu(event,${c.id})" class="w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center bg-white"><i class="fa-solid fa-ellipsis-vertical"></i></button>
           ${openMenuCustId===c.id ? `
-          <div onclick="event.stopPropagation()" class="absolute right-0 bottom-11 w-44 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-30 text-[12.5px] font-semibold">
-            <button onclick="openHolidayDialog(${c.id})" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2 text-orange-600 hover:bg-orange-50"><i class="fa-solid fa-calendar-xmark"></i> Holiday</button>
-            <button onclick="openMenuCustId=null;openCustDialog(${c.id})" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 border-t border-slate-50"><i class="fa-solid fa-pen"></i> Edit Customer</button>
+          <div onclick="event.stopPropagation()" class="absolute right-0 bottom-11 w-56 bg-white rounded-2xl shadow-2xl border border-slate-100 py-1.5 z-30 text-[13px] font-semibold text-slate-700">
+            <button onclick="openProfileDialog(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-slate-50"><i class="fa-solid fa-arrow-right w-4 text-slate-500"></i> Customer Profile</button>
+            <button onclick="openHolidayDialog(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-slate-50"><i class="fa-regular fa-calendar-xmark w-4 text-slate-500"></i> Add Holiday &amp; List</button>
+            <button onclick="openLedgerDialog(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-slate-50"><i class="fa-solid fa-file-lines w-4 text-slate-500"></i> View Ledger</button>
+            <button onclick="openMenuCustId=null;openCustDialog(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-slate-50"><i class="fa-solid fa-pen w-4 text-slate-500"></i> Edit customer &amp; Price</button>
+            <button onclick="openAdvanceDialog(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-slate-50"><i class="fa-solid fa-money-bill-wave w-4 text-slate-500"></i> Advance Payment</button>
+            <button onclick="deleteCustomer(${c.id})" class="w-full px-4 py-2.5 text-left flex items-center gap-3 text-red-600 hover:bg-red-50 border-t border-slate-100"><i class="fa-regular fa-trash-can w-4"></i> Delete</button>
           </div>` : ''}
         </div>
       </div>
@@ -829,26 +1189,76 @@ function renderCustomers(){
   }).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-200 p-6 text-center text-[12.5px] text-slate-400">Abhi koi customer add nahi hai.<br><button class="text-blue-600 font-bold mt-1.5" onclick="openCustDialog()">+ Add Customer</button></div>`;
 }
 
+function toggleCustomPriceInputs(){
+  const modeVal = document.querySelector('input[name="priceMode"]:checked')?.value || 'dairy';
+  $('customRateInputs').classList.toggle('hidden', modeVal!=='custom');
+}
+
 function openCustDialog(id){
   const c = id ? custById(id) : null;
+  const dBuf = (dairyInfo && dairyInfo.bufRate) ? dairyInfo.bufRate : 70;
+  const dCow = (dairyInfo && dairyInfo.cowRate) ? dairyInfo.cowRate : 70;
+  $('dairyDefaultBufLbl').textContent = inr2(dBuf);
+  $('dairyDefaultCowLbl').textContent = inr2(dCow);
+
   $('custDlgTitle').textContent = c ? 'Edit Customer' : 'Add Customer';
   $('fId').value = c ? c.id : '';
   $('fCard').value = c ? c.card : (customers.length? Math.max(...customers.map(x=>parseInt(x.card)||0))+1 : 1);
   $('fName').value = c ? c.name : '';
   $('fPhone').value = c ? (c.phone||'') : '';
   $('fAddr').value = c ? (c.addr||'') : '';
-  $('fBufRate').value = c ? c.bufRate : 80;
-  $('fCowRate').value = c ? c.cowRate : 70;
+
+  $('fPlanAMBuf').value = (c && c.plan?.am?.buf) ? c.plan.am.buf : '';
+  $('fPlanAMCow').value = (c && c.plan?.am?.cow) ? c.plan.am.cow : '';
+  $('fPlanPMBuf').value = (c && c.plan?.pm?.buf) ? c.plan.pm.buf : '';
+  $('fPlanPMCow').value = (c && c.plan?.pm?.cow) ? c.plan.pm.cow : '';
+
+  const isCustom = c ? !!c.customPrice : false;
+  document.querySelectorAll('input[name="priceMode"]').forEach(r=> r.checked = (r.value === (isCustom?'custom':'dairy')));
+  $('fBufRate').value = c ? c.bufRate : dBuf;
+  $('fCowRate').value = c ? c.cowRate : dCow;
+  toggleCustomPriceInputs();
+
   $('fActive').checked = c ? c.active : true;
   $('fVariant').innerHTML = variants.map(v=>`<option value="${v.id}">${v.name} — ${v.sub} (${v.size}, ₹${v.price})</option>`).join('');
   $('custDlg').showModal();
 }
+
 function saveCustomer(ev){
   ev.preventDefault();
+  const amBuf = parseFloat($('fPlanAMBuf').value)||0;
+  const amCow = parseFloat($('fPlanAMCow').value)||0;
+  const pmBuf = parseFloat($('fPlanPMBuf').value)||0;
+  const pmCow = parseFloat($('fPlanPMCow').value)||0;
+
+  if(amBuf<=0 && amCow<=0 && pmBuf<=0 && pmCow<=0){
+    toast('Milk Plan me kam se kam ek quantity bharein','fa-triangle-exclamation');
+    return false;
+  }
+
   const id = $('fId').value;
-  const data = {card:$('fCard').value.trim(), name:$('fName').value.trim(), phone:$('fPhone').value.trim(), addr:$('fAddr').value.trim(), active:$('fActive').checked};
-  if(mode==='loose'){ data.bufRate = parseFloat($('fBufRate').value)||80; data.cowRate = parseFloat($('fCowRate').value)||70; }
-  else { const v = variantById(parseInt($('fVariant').value)); data.bufRate = v?v.price:0; data.cowRate = v?v.price:0; }
+  const priceMode = document.querySelector('input[name="priceMode"]:checked')?.value || 'dairy';
+  const dBuf = (dairyInfo && dairyInfo.bufRate) ? dairyInfo.bufRate : 70;
+  const dCow = (dairyInfo && dairyInfo.cowRate) ? dairyInfo.cowRate : 70;
+
+  const data = {
+    card: $('fCard').value.trim(),
+    name: $('fName').value.trim(),
+    phone: $('fPhone').value.trim(),
+    addr: $('fAddr').value.trim(),
+    active: $('fActive').checked,
+    plan: { am: {buf: amBuf, cow: amCow}, pm: {buf: pmBuf, cow: pmCow} },
+    customPrice: priceMode === 'custom'
+  };
+
+  if(mode==='loose'){
+    data.bufRate = priceMode==='custom' ? (parseFloat($('fBufRate').value)||dBuf) : dBuf;
+    data.cowRate = priceMode==='custom' ? (parseFloat($('fCowRate').value)||dCow) : dCow;
+  } else {
+    const v = variantById(parseInt($('fVariant').value));
+    data.bufRate = v?v.price:0; data.cowRate = v?v.price:0;
+  }
+
   if(id){ Object.assign(custById(parseInt(id)), data); }
   else { customers.push({id:Date.now(), ...data}); }
   persistData();
@@ -858,102 +1268,209 @@ function saveCustomer(ev){
   return false;
 }
 
-/* ================= BILLING & REPORTS ================= */
-function custMonthList(custId){
-  const prefix = todayISO.slice(0,7);
+/* ================= BILLING (GENERATE STEP + CUSTOMER LIST + TABLE STATEMENT) ================= */
+function initBillMonths(){
+  const sel = $('billMonthSelect');
+  if(!sel) return;
+  const months = new Set([todayISO.slice(0,7)]);
+  const d = new Date();
+  for(let i=1; i<=5; i++){
+    const prev = new Date(d.getFullYear(), d.getMonth()-i, 1);
+    months.add(prev.toISOString().slice(0,7));
+  }
+  entries.forEach(e=> months.add(e.date.slice(0,7)));
+  const sorted = Array.from(months).sort((a,b)=>b.localeCompare(a));
+  sel.innerHTML = sorted.map(ym=>`<option value="${ym}" ${ym===selectedBillMonth?'selected':''}>${fmtMonthYear(ym)}</option>`).join('');
+}
+
+function onBillMonthChange(){
+  selectedBillMonth = $('billMonthSelect').value;
+  $('billAckCheck').checked = false;
+  toggleGenBtnState();
+  renderBilling();
+}
+
+function toggleGenBtnState(){
+  const ok = $('billAckCheck').checked;
+  const btn = $('btnGenerateBill');
+  btn.disabled = !ok;
+  btn.className = ok
+    ? 'w-full py-3.5 rounded-2xl font-extrabold text-[14.5px] bg-[#1266e8] text-white shadow-lg shadow-blue-600/25 transition active:scale-[.99]'
+    : 'w-full py-3.5 rounded-2xl font-extrabold text-[14.5px] bg-slate-200 text-slate-400 transition';
+}
+
+function generateMonthBills(){
+  if(!$('billAckCheck').checked) return;
+  generatedMonths[selectedBillMonth] = true;
+  persistData();
+  toast(`${fmtMonthYear(selectedBillMonth)} ka bill generate ho gaya!`);
+  renderBilling();
+}
+
+function openRegeneratePrompt(){
+  delete generatedMonths[selectedBillMonth];
+  $('billAckCheck').checked = false;
+  toggleGenBtnState();
+  persistData();
+  renderBilling();
+}
+
+function custMonthList(custId, ym){
+  const prefix = ym || selectedBillMonth || todayISO.slice(0,7);
   return entries.filter(e=>e.cust===custId && e.date.slice(0,7)===prefix);
 }
-function custDue(custId){
+function custDue(custId, ym){
   if(mode==='packed'){
     const sold = packetSales.filter(p=>p.cust===custId).reduce((s,p)=>s+packetAmount(p),0);
     return Math.max(0, sold - (payments[custId]||0));
   }
-  const sold = custMonthList(custId).reduce((s,e)=>s+entryAmount(e),0);
+  const sold = custMonthList(custId, ym).reduce((s,e)=>s+entryAmount(e),0);
   return Math.max(0, sold - (payments[custId]||0));
 }
-function custSold(custId){
+function custSold(custId, ym){
   if(mode==='packed') return packetSales.filter(p=>p.cust===custId).reduce((s,p)=>s+packetAmount(p),0);
-  return custMonthList(custId).reduce((s,e)=>s+entryAmount(e),0);
+  return custMonthList(custId, ym).reduce((s,e)=>s+entryAmount(e),0);
 }
 function setBillFilter(f, el){
   billFilter=f;
   el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); el.classList.add('on');
   renderBilling();
 }
+
 function renderBilling(){
+  initBillMonths();
+  const label = fmtMonthYear(selectedBillMonth);
+  $('billPeriodLbl').textContent = label;
+  $('genMonthTitle').textContent = label;
+  $('genMonthBtnLbl').textContent = label;
+  $('grandDuePeriod').textContent = label.toUpperCase();
+
+  const isGenerated = !!generatedMonths[selectedBillMonth];
+  $('billGenerateCard').classList.toggle('hidden', isGenerated);
+  $('billGeneratedSection').classList.toggle('hidden', !isGenerated);
+  if(!isGenerated) return;
+
   let list = customers.filter(c=>c.active);
-  if(billFilter==='due') list = list.filter(c=>custDue(c.id)>0);
-  if(billFilter==='paid') list = list.filter(c=>custDue(c.id)<=0 && custSold(c.id)>0);
+  if(billFilter==='due') list = list.filter(c=>custDue(c.id, selectedBillMonth)>0);
+  if(billFilter==='paid') list = list.filter(c=>custDue(c.id, selectedBillMonth)<=0 && custSold(c.id, selectedBillMonth)>0);
+
   $('billList').innerHTML = list.map(c=>{
-    const sold = custSold(c.id), due = custDue(c.id), paid = payments[c.id]||0;
+    const sold = custSold(c.id, selectedBillMonth), due = custDue(c.id, selectedBillMonth), paid = payments[c.id]||0;
     let qtyLbl;
-    if(mode==='loose'){ const t = totalsFor(custMonthList(c.id)); qtyLbl = num(t.t)+' L'; }
+    if(mode==='loose'){ const t = totalsFor(custMonthList(c.id, selectedBillMonth)); qtyLbl = num(t.t)+' L'; }
     else qtyLbl = packetSales.filter(p=>p.cust===c.id).reduce((s,p)=>s+p.qty,0)+' Packets';
     return `<div class="flex items-center gap-2.5 py-3">
       <span class="w-10 h-10 rounded-full bg-blue-50 text-blue-700 font-black flex items-center justify-center text-[13px] shrink-0">${c.card}</span>
-      <button onclick="openBill(${c.id})" class="flex-1 min-w-0 text-left"><span class="block font-bold text-[13.5px] truncate">${c.name}</span><span class="block text-[11px] text-slate-400">${qtyLbl} · Bill ${inr(sold)} · Paid ${inr(paid)}</span></button>
-      <span class="text-right shrink-0"><b class="${due>0?'text-orange-600':'text-green-600'} text-[13.5px]">${due>0?inr(due):'Paid ✓'}</b>
-      <button onclick="shareBillWA(${c.id})" class="block ml-auto text-green-600 text-[16px] mt-0.5"><i class="fa-brands fa-whatsapp"></i></button></span>
+      <button onclick="openBill(${c.id}, '${selectedBillMonth}')" class="flex-1 min-w-0 text-left">
+        <span class="block font-bold text-[14px] text-slate-800 truncate">${c.name}</span>
+        <span class="block text-[11px] text-slate-400">${qtyLbl} · Bill ${inr(sold)} · Paid ${inr(paid)}</span>
+      </button>
+      <span class="text-right shrink-0 flex items-center gap-2.5">
+        <button onclick="openBill(${c.id}, '${selectedBillMonth}')" class="font-extrabold ${due>0?'text-orange-600':'text-green-600'} text-[14px]">${due>0?inr(due):'Paid ✓'}</button>
+        <button onclick="shareBillWA(${c.id}, '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Bill"><i class="fa-brands fa-whatsapp"></i></button>
+      </span>
     </div>`;
   }).join('') || `<p class="py-5 text-center text-[12.5px] text-slate-400">Is filter me koi customer nahi hai.</p>`;
-  $('grandDue').textContent = inr(customers.filter(c=>c.active).reduce((s,c)=>s+custDue(c.id),0));
+
+  $('grandDue').textContent = inr(customers.filter(c=>c.active).reduce((s,c)=>s+custDue(c.id, selectedBillMonth),0));
 }
-function openBill(custId){
+
+function openBill(custId, ym){
   billCustId = custId;
+  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
   const c = custById(custId);
-  $('billName').textContent = c.name + ' (Card ' + c.card + ')';
-  $('billSub').textContent = (c.addr||'No address') + (c.phone?(' · '+c.phone):'') + ' · ' + new Date().toLocaleDateString('en-IN',{month:'long', year:'numeric'});
-  const hols = customerHolidays.filter(h=>h.cust===custId);
-  const holHtml = hols.length ? hols.map(h=>`<div class="flex justify-between py-2 bg-orange-50/60 px-2 rounded-lg my-1"><span><b class="text-orange-700">${fmtShort(h.date)}</b> · Holiday<span class="block text-[11px] text-slate-500">Reason: ${h.reason}</span></span><b class="text-orange-600">OFF</b></div>`).join('') : '';
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
+
+  $('billDairyTitle').textContent = `${dName} · ${fmtMonthYear(periodYM)}`;
+  $('billName').textContent = `${c.name} (Card ${c.card})`;
+  $('billSub').textContent = `${c.phone ? 'Mobile: ' + c.phone : 'No mobile'}${c.addr ? ' · ' + c.addr : ''}`;
+
+  const hols = customerHolidays.filter(h=>h.cust===custId && h.date.slice(0,7)===periodYM);
+  const holHtml = hols.map(h=>`
+    <tr class="bg-orange-50/70">
+      <td class="py-2 px-3 font-bold text-orange-700">${fmtShort(h.date)}</td>
+      <td class="py-2 px-2 text-orange-700">Holiday (${h.reason})</td>
+      <td class="py-2 px-3 text-right font-bold text-orange-600">OFF</td>
+    </tr>`).join('');
+
   if(mode==='loose'){
-    const rows = custMonthList(custId).sort((a,b)=>a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift));
-    const entryHtml = rows.map(e=>`<div class="flex justify-between py-2"><span><b>${fmtShort(e.date)}</b> · ${e.shift==='AM'?'Morning':'Evening'}<span class="block text-[11px] text-slate-400">🐃 ${num(e.buf)}L × ₹${c.bufRate} &nbsp; 🐄 ${num(e.cow)}L × ₹${c.cowRate}${e.extra?' · Extra ₹'+e.extra:''}</span></span><b>${inr(entryAmount(e))}</b></div>`).join('');
-    $('billRows').innerHTML = (entryHtml || holHtml) ? (entryHtml + holHtml) : `<p class="py-4 text-center text-slate-400">Is month koi entry nahi hai.</p>`;
+    const rows = custMonthList(custId, periodYM).sort((a,b)=>a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift));
+    const entryHtml = rows.map(e=>`
+      <tr>
+        <td class="py-2 px-3 font-semibold text-slate-700 whitespace-nowrap">${fmtShort(e.date)} <span class="text-[10px] text-slate-400">${e.shift}</span></td>
+        <td class="py-2 px-2 text-slate-600">${e.buf?('Buf '+num(e.buf)+'L'):''}${e.buf&&e.cow?', ':''}${e.cow?('Cow '+num(e.cow)+'L'):''}${e.extra?(' +₹'+e.extra):''}</td>
+        <td class="py-2 px-3 text-right font-bold text-slate-800">${inr(entryAmount(e))}</td>
+      </tr>`).join('');
+    $('billRows').innerHTML = (entryHtml || holHtml)
+      ? (entryHtml + holHtml)
+      : `<tr><td colspan="3" class="py-5 text-center text-slate-400">Is period me koi entry nahi hai.</td></tr>`;
     const t = totalsFor(rows);
-    $('billQty').textContent = num(t.t)+' L (🐃 '+num(t.b)+' + 🐄 '+num(t.c)+')';
+    $('billQty').textContent = `${num(t.t)} L (Buf ${num(t.b)}L + Cow ${num(t.c)}L)`;
   } else {
     const rows = packetSales.filter(p=>p.cust===custId);
-    const pktHtml = rows.map(p=>{const v=variantById(p.variant); return `<div class="flex justify-between py-2"><span><b>${v.name}</b> <span class="text-slate-400 text-[11px]">(${v.size})</span><span class="block text-[11px] text-slate-400">${p.qty} × ₹${v.price}</span></span><b>${inr(packetAmount(p))}</b></div>`;}).join('');
-    $('billRows').innerHTML = (pktHtml || holHtml) ? (pktHtml + holHtml) : `<p class="py-4 text-center text-slate-400">Koi sale nahi hai.</p>`;
+    const pktHtml = rows.map(p=>{
+      const v=variantById(p.variant);
+      return `<tr>
+        <td class="py-2 px-3 font-semibold text-slate-700">${v.name}</td>
+        <td class="py-2 px-2 text-slate-600">${p.qty} × ₹${v.price}</td>
+        <td class="py-2 px-3 text-right font-bold text-slate-800">${inr(packetAmount(p))}</td>
+      </tr>`;
+    }).join('');
+    $('billRows').innerHTML = (pktHtml || holHtml)
+      ? (pktHtml + holHtml)
+      : `<tr><td colspan="3" class="py-5 text-center text-slate-400">Koi sale nahi hai.</td></tr>`;
     $('billQty').textContent = rows.reduce((s,p)=>s+p.qty,0)+' Packets';
   }
+
+  $('billTotalAmt').textContent = inr(custSold(custId, periodYM));
   $('billPaid').textContent = inr(payments[custId]||0);
-  $('billDue').textContent = inr(custDue(custId));
+  $('billDue').textContent = inr(custDue(custId, periodYM));
   $('billDlg').showModal();
 }
+
 function receivePayment(){
-  const c = custById(billCustId); const due = custDue(billCustId);
+  const c = custById(billCustId); const due = custDue(billCustId, selectedBillMonth);
   if(due<=0){ toast('Is customer ka koi due nahi hai','fa-circle-check'); return; }
   payments[billCustId] = (payments[billCustId]||0) + due;
+  paymentHistory.push({ id: Date.now(), cust: billCustId, date: todayISO, amount: due, note: 'Bill Paid' });
   persistData();
   $('billPaid').textContent = inr(payments[billCustId]);
-  $('billDue').textContent = inr(custDue(billCustId));
+  $('billDue').textContent = inr(custDue(billCustId, selectedBillMonth));
   toast(`${c.name} ka full payment (${inr(due)}) receive ho gaya ✓`);
   renderBilling(); renderReports(); renderCustomers();
 }
-function billText(custId){
+
+function billText(custId, ym){
+  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
   const c = custById(custId);
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
   const dPlace = (dairyInfo && dairyInfo.place) ? ` (${dairyInfo.place})` : '';
-  const head = `🥛 *Dudh ka Hisab — ${dName}${dPlace}*\n*${c.name}* (Card ${c.card})\nMonth: ${new Date().toLocaleDateString('en-IN',{month:'long',year:'numeric'})}\n`;
+  const head = `🥛 *Dudh ka Hisab — ${dName}${dPlace}*\n*${c.name}* (Card ${c.card})${c.phone?'\nMob: '+c.phone:''}\nPeriod: ${fmtMonthYear(periodYM)}\n\n`;
   let lines = '';
+  let totMilkStr = '';
   if(mode==='loose'){
-    const rows = custMonthList(custId).sort((a,b)=>a.date.localeCompare(b.date));
-    lines = rows.map(e=>`${fmtShort(e.date)} ${e.shift}: 🐃${num(e.buf)}L 🐄${num(e.cow)}L = ${inr(entryAmount(e))}`).join('\n');
+    const rows = custMonthList(custId, periodYM).sort((a,b)=>a.date.localeCompare(b.date));
+    lines = rows.map(e=>`${fmtShort(e.date)} (${e.shift}): ${e.buf?'Buf '+num(e.buf)+'L ':''}${e.cow?'Cow '+num(e.cow)+'L':''} = ${inr(entryAmount(e))}`).join('\n');
+    const t = totalsFor(rows);
+    totMilkStr = `Total Milk: ${num(t.t)} L\n`;
   } else {
-    lines = packetSales.filter(p=>p.cust===custId).map(p=>{const v=variantById(p.variant); return `${v.name} (${v.size}) × ${p.qty} = ${inr(packetAmount(p))}`;}).join('\n');
+    const rows = packetSales.filter(p=>p.cust===custId);
+    lines = rows.map(p=>{const v=variantById(p.variant); return `${v.name} × ${p.qty} = ${inr(packetAmount(p))}`;}).join('\n');
+    totMilkStr = `Total Packets: ${rows.reduce((s,p)=>s+p.qty,0)}\n`;
   }
-  const hols = customerHolidays.filter(h=>h.cust===custId);
+  const hols = customerHolidays.filter(h=>h.cust===custId && h.date.slice(0,7)===periodYM);
   const holLines = hols.length ? '\nHolidays:\n' + hols.map(h=>`• ${fmtShort(h.date)}: ${h.reason}`).join('\n') : '';
-  return head + (lines||'No entries') + holLines + `\n—\nTotal Bill: ${inr(custSold(custId))}\nPaid: ${inr(payments[custId]||0)}\n*Balance Due: ${inr(custDue(custId))}*`;
+  return head + (lines||'No entries') + holLines + `\n—\n${totMilkStr}Total Amount: ${inr(custSold(custId, periodYM))}\nPaid: ${inr(payments[custId]||0)}\n*Balance Due: ${inr(custDue(custId, periodYM))}*`;
 }
-function shareBillWA(custId){
+
+function shareBillWA(custId, ym){
   const id = custId || billCustId; if(!id) return;
   const c = custById(id);
   const phone = (c && c.phone) ? c.phone.replace(/\D/g,'') : '';
   const waBase = phone.length===10 ? `https://wa.me/91${phone}?text=` : 'https://wa.me/?text=';
-  window.open(waBase + encodeURIComponent(billText(id)), '_blank');
+  window.open(waBase + encodeURIComponent(billText(id, ym)), '_blank');
 }
+
 function renderReports(){
   applyDairyHeader();
   const prefix = todayISO.slice(0,7);
@@ -966,7 +1483,7 @@ function renderReports(){
   $('repPaid').textContent = inr(paid);
   $('repDue').textContent = inr(Math.max(0, sold-paid));
   $('reportList').innerHTML = customers.length ? customers.map(c=>{
-    const s = custSold(c.id), due = custDue(c.id);
+    const s = custSold(c.id, prefix), due = custDue(c.id, prefix);
     return `<div class="flex items-center gap-2.5 py-2.5 text-[12.5px]">
       <span class="w-8 h-8 rounded-full bg-slate-50 border border-slate-100 font-black text-blue-700 flex items-center justify-center text-[11px] shrink-0">${c.card}</span>
       <span class="flex-1 min-w-0"><span class="block font-bold truncate">${c.name}</span><span class="block text-[10.5px] text-slate-400">Bill ${inr(s)} · Paid ${inr(payments[c.id]||0)}</span></span>
@@ -974,6 +1491,7 @@ function renderReports(){
     </div>`;
   }).join('') : `<p class="py-4 text-center text-[12px] text-slate-400">Abhi koi customer nahi hai.</p>`;
 }
+
 function exportCSV(){
   let rows = [['Date','Customer','Card','Shift','Buffalo L','Cow L','Extra','Amount']];
   entries.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
