@@ -2717,7 +2717,7 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
 
   const chatBtn = document.getElementById('btnTriggerDirectChat');
   if(chatBtn){
-    chatBtn.onclick = function(){
+    chatBtn.onclick = async function(){
       modal.close();
       await openDirectWhatsAppChat(custId, periodYM);
     };
@@ -4001,8 +4001,34 @@ async function resetMobilePinWithVerify(){
   }
 }
 </script>
+<script>
+(function autoOpenLoginPopupOnLaunch(){
+  function enforceLoginPopupIfNeeded(){
+    try {
+      const hasMobileSession = !!localStorage.getItem('dudh_ka_hisab_mobile_session_v1');
+      const hasLoggedInUser = (typeof currentUser !== 'undefined' && currentUser && currentUser.uid);
+      if(!hasMobileSession && !hasLoggedInUser){
+        const ov = document.getElementById('loginOverlay');
+        if(ov){
+          ov.classList.remove('hidden');
+        }
+      }
+    } catch(e){}
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', () => {
+      enforceLoginPopupIfNeeded();
+      setTimeout(enforceLoginPopupIfNeeded, 600);
+    });
+  } else {
+    enforceLoginPopupIfNeeded();
+    setTimeout(enforceLoginPopupIfNeeded, 600);
+  }
+})();
+</script>
 </body>
 </html>
+
 
 
 
