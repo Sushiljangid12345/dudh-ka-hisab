@@ -140,18 +140,23 @@
 
   <!-- ===== SCREEN: DASHBOARD (LOOSE) ===== -->
   <section id="scr-dashboard-loose" class="screen on px-3.5 pt-3.5 space-y-3.5">
-    <div class="grid grid-cols-2 gap-2.5">
-      <button onclick="go('customers')" class="bg-white rounded-2xl p-3 text-left shadow-sm border border-slate-100 flex items-center gap-2.5 active:scale-[.98] transition">
-        <span class="w-11 h-11 shrink-0 bg-blue-600 text-white rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-user-group"></i></span>
-        <span><span class="block text-[12.5px] font-extrabold text-slate-800 leading-tight">Customers &amp; Entry</span><span class="block text-[10.5px] text-slate-400 leading-snug mt-0.5">Add customers &amp; daily milk entries</span></span>
-        <i class="fa-solid fa-chevron-right text-slate-300 ml-auto text-xs"></i>
-      </button>
-      <button onclick="go('billing')" class="bg-orange-50 rounded-2xl p-3 text-left shadow-sm border border-orange-100 flex items-center gap-2.5 active:scale-[.98] transition">
-        <span class="w-11 h-11 shrink-0 bg-orange-500 text-white rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></span>
-        <span><span class="block text-[12.5px] font-extrabold text-orange-600 leading-tight">Pending Bill</span><span class="block text-[10.5px] text-orange-400 leading-snug mt-0.5">Customer Wise Due</span></span>
-        <i class="fa-solid fa-chevron-right text-orange-300 ml-auto text-xs"></i>
-      </button>
-    </div>
+    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2.5">
+<div class="text-[13px] font-extrabold text-slate-800">Quick Action</div>
+<div class="grid grid-cols-3 gap-2">
+<button onclick="openPurchaseModal()" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-2.5 text-center active:scale-95 transition">
+  <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base"><i class="fa-solid fa-glass-water"></i></span>
+  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Milk<br/>Purchase/</span>
+</button>
+<button onclick="go('billing')" class="bg-orange-50/60 border border-orange-100 rounded-2xl p-2.5 text-center active:scale-95 transition">
+  <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-orange-100 text-orange-500 flex items-center justify-center text-base"><i class="fa-solid fa-clipboard-check"></i></span>
+  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Pending Bill</span>
+</button>
+<button onclick="openDeliveryBoyModal()" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-2.5 text-center active:scale-95 transition">
+  <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base"><i class="fa-solid fa-motorcycle"></i></span>
+  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Manage<br/>Delivery Boy</span>
+</button>
+</div>
+</div>
 
     <div>
       <div class="flex items-center justify-between">
@@ -204,6 +209,47 @@
       <div class="flex justify-between items-center mb-1"><span class="font-extrabold text-[13.5px]">Today's Milk Entries</span><button onclick="go('customers')" class="text-[12px] font-bold text-blue-600">+ Add Entry</button></div>
       <div id="todayEntries" class="divide-y divide-slate-50"></div>
     </div>
+<!-- Current & Previous Month Sales Summary -->
+<div class="space-y-2.5 pt-1">
+  <div class="text-[14px] font-extrabold text-slate-800">Current Month Sales</div>
+  <div class="bg-[#1266e8] text-white rounded-[22px] p-4 shadow-md shadow-blue-600/20 space-y-3">
+    <div class="flex items-start justify-between">
+      <div>
+        <div id="curMonthName" class="text-[12px] text-blue-100 font-semibold">December 2026</div>
+        <div id="curMonthTotalAmt" class="text-[26px] font-black tracking-tight mt-0.5">₹0.00</div>
+      </div>
+      <span class="bg-emerald-500 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-full">↑ 100%</span>
+    </div>
+    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/15 text-[11.5px]">
+      <div><span class="block text-blue-200 text-[10.5px]">Buffalo</span><span id="curMonthBuf" class="font-extrabold text-[13px]">0 L</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Cow</span><span id="curMonthCow" class="font-extrabold text-[13px]">0 L</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Total Milk</span><span id="curMonthMilk" class="font-extrabold text-[13px]">0 L</span></div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 pt-1 text-[11.5px]">
+      <div><span class="block text-blue-200 text-[10.5px]">Milk Sales</span><span id="curMonthMilkSales" class="font-extrabold text-[13px]">₹0.00</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Other</span><span id="curMonthOther" class="font-extrabold text-[13px]">₹0.00</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Daily Avg.</span><span id="curMonthAvg" class="font-extrabold text-[13px]">₹0.00</span></div>
+    </div>
+  </div>
+
+  <div class="text-[14px] font-extrabold text-slate-800 pt-1">Previous Month Sales</div>
+  <div class="bg-white rounded-[22px] p-4 shadow-sm border border-slate-100 space-y-3">
+    <div>
+      <div id="prevMonthName" class="text-[12px] text-slate-400 font-semibold">November 2026</div>
+      <div id="prevMonthTotalAmt" class="text-[24px] font-black text-slate-800 mt-0.5">₹0.00</div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-[11.5px]">
+      <div><span class="block text-slate-400 text-[10.5px]">Buffalo</span><span id="prevMonthBuf" class="font-extrabold text-slate-800 text-[13px]">0 L</span></div>
+      <div><span class="block text-slate-400 text-[10.5px]">Cow</span><span id="prevMonthCow" class="font-extrabold text-slate-800 text-[13px]">0 L</span></div>
+      <div><span class="block text-slate-400 text-[10.5px]">Total Milk</span><span id="prevMonthMilk" class="font-extrabold text-slate-800 text-[13px]">0 L</span></div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 pt-1 text-[11.5px]">
+      <div><span class="block text-slate-400 text-[10.5px]">Milk Sales</span><span id="prevMonthMilkSales" class="font-extrabold text-slate-800 text-[13px]">₹0.00</span></div>
+      <div><span class="block text-slate-400 text-[10.5px]">Other</span><span id="prevMonthOther" class="font-extrabold text-slate-800 text-[13px]">₹0.00</span></div>
+      <div><span class="block text-slate-400 text-[10.5px]">Daily Avg.</span><span id="prevMonthAvg" class="font-extrabold text-slate-800 text-[13px]">₹0.00</span></div>
+    </div>
+  </div>
+</div>
 
     <div class="bg-gradient-to-r from-[#1266e8] to-[#0b4fc0] text-white rounded-2xl p-3.5 flex items-center gap-3 shadow-md shadow-blue-600/20">
       <i class="fa-solid fa-shield-halved text-2xl text-amber-300"></i>
@@ -361,7 +407,30 @@
   </section>
 
   <!-- ===== SCREEN: REPORTS ===== -->
-  <section id="scr-reports" class="screen px-3.5 pt-3.5 space-y-3">
+  <section id="scr-reports" class="screen px-3.5 pt-3.5 space-y-3.5">
+  <div class="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider px-1">Manage &amp; Operations</div>
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 divide-y divide-slate-100">
+    <button onclick="openPurchaseModal()" class="w-full p-3.5 flex items-center gap-3 text-left">
+      <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-glass-water"></i></span>
+      <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Milk Purchase &amp; Profit/Loss</span><span class="block text-[11.5px] text-slate-400">Milk Sales &amp; Purchase Report</span></span>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+    </button>
+    <button onclick="openDeliveryBoyModal()" class="w-full p-3.5 flex items-center gap-3 text-left">
+      <span class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-motorcycle"></i></span>
+      <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Manage Delivery Boy</span><span class="block text-[11.5px] text-slate-400">Add and manage delivery boys</span></span>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+    </button>
+    <button onclick="go('billing')" class="w-full p-3.5 flex items-center gap-3 text-left">
+      <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-wallet"></i></span>
+      <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Customer Wise Due &amp; Credit</span><span class="block text-[11.5px] text-slate-400">Pending milk payment by customer</span></span>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+    </button>
+    <button onclick="toggleAppLang()" class="w-full p-3.5 flex items-center gap-3 text-left">
+      <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-globe"></i></span>
+      <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Change App Language</span><span class="block text-[11.5px] text-slate-400" id="appLangLbl">Choose your preferred language</span></span>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+    </button>
+  </div>
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
       <div><div class="font-extrabold text-[16px]">Reports &amp; Insights</div><div class="text-[11.5px] text-slate-400">Dues &amp; Payments Tracking · History</div></div>
       <div class="grid grid-cols-3 gap-2 text-center">
@@ -416,12 +485,11 @@
 
   <!-- ===== BOTTOM NAV (5 TABS — BULK ENTRY REMOVED) ===== -->
   <nav class="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white border-t border-slate-100 shadow-[0_-4px_20px_rgba(15,23,42,.06)] z-40 grid grid-cols-5 px-1 pb-[env(safe-area-inset-bottom)]">
-    <button data-nav="dashboard" onclick="go('dashboard')" class="navbtn on"><span class="ic"><i class="fa-solid fa-bottle-water"></i></span>Daily Milk</button>
-    <button data-nav="customers" onclick="go('customers')" class="navbtn"><span class="ic"><i class="fa-solid fa-user-group"></i></span>Customers</button>
-    <button data-nav="billing" onclick="go('billing')" class="navbtn"><span class="ic"><i class="fa-solid fa-indian-rupee-sign"></i></span>Billing</button>
-    <button onclick="shareWhatsApp('Monthly bill summary from Dudh ka Hisab')" class="navbtn !text-[#16a34a]"><span class="ic !bg-green-50"><i class="fa-brands fa-whatsapp"></i></span>WhatsApp</button>
-    <button data-nav="reports" onclick="go('reports')" class="navbtn"><span class="ic"><i class="fa-solid fa-chart-simple"></i></span>Reports</button>
-  </nav>
+    <button data-nav="dashboard" onclick="go('dashboard')" class="navbtn on"><span class="ic"><i class="fa-solid fa-table-cells-large"></i></span>Dashboard</button>
+<button data-nav="customers" onclick="go('customers')" class="navbtn"><span class="ic"><i class="fa-solid fa-user-group"></i></span>Customers</button>
+<button data-nav="addentry" onclick="go('addentry')" class="navbtn"><span class="ic"><i class="fa-solid fa-glass-water"></i></span>Add Entry</button>
+<button data-nav="billing" onclick="go('billing')" class="navbtn"><span class="ic"><i class="fa-solid fa-file-invoice"></i></span>Bills</button>
+<button data-nav="reports" onclick="go('reports')" class="navbtn"><span class="ic"><i class="fa-solid fa-bars"></i></span>More</button></nav>
 
   <!-- ===== ADD ENTRY BOTTOM SHEET ===== -->
   <div id="sheetBackdrop" class="bs-backdrop" onclick="closeSheet()"></div>
@@ -2135,8 +2203,298 @@ function exportCSV(){
   }
 })();
 </script>
+<!-- ===== DIALOG: MILK PURCHASE & PROFIT/LOSS ===== -->
+<dialog id="purchaseDlg" class="rounded-3xl p-0 w-[92vw] max-w-md border-0 shadow-2xl">
+  <div class="p-4 space-y-3">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <h3 class="font-extrabold text-[16px] text-slate-800">Milk Purchase &amp; Profit / Loss</h3>
+      <button onclick="document.getElementById('purchaseDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="plSummaryBox" class="bg-blue-50 border border-blue-100 rounded-2xl p-3 grid grid-cols-3 gap-2 text-center text-[11.5px]"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <input type="date" id="purDate" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"/>
+      <select id="purType" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"><option value="Buffalo">Buffalo Milk</option><option value="Cow">Cow Milk</option></select>
+      <input type="number" step="0.5" id="purLiters" placeholder="Liters (e.g. 20)" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"/>
+      <input type="number" step="1" id="purRate" placeholder="Rate ₹/L (e.g. 55)" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"/>
+    </div>
+    <button onclick="saveMilkPurchase()" class="w-full bg-[#1266e8] text-white font-extrabold text-[13px] py-2.5 rounded-xl">Save Purchase Entry</button>
+    <div id="purchaseList" class="space-y-1.5 max-h-44 overflow-y-auto text-[12px]"></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG: MANAGE DELIVERY BOY ===== -->
+<dialog id="deliveryBoyDlg" class="rounded-3xl p-0 w-[92vw] max-w-md border-0 shadow-2xl">
+  <div class="p-4 space-y-3">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <h3 class="font-extrabold text-[16px] text-slate-800">Manage Delivery Boy</h3>
+      <button onclick="document.getElementById('deliveryBoyDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <input id="dbName" placeholder="Boy Name" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"/>
+      <input id="dbPhone" type="tel" placeholder="Mobile No" class="border border-slate-200 rounded-xl px-3 py-2 text-[12.5px]"/>
+    </div>
+    <button onclick="addDeliveryBoy()" class="w-full bg-[#1266e8] text-white font-extrabold text-[13px] py-2.5 rounded-xl">+ Add Delivery Boy</button>
+    <div id="deliveryBoyList" class="space-y-2 max-h-52 overflow-y-auto text-[12.5px]"></div>
+  </div>
+</dialog>
+
+<script>
+let bulkEntryISO = todayISO;
+let bulkShift = 'AM';
+let milkPurchases = JSON.parse(localStorage.getItem('dkh_purchases') || '[]');
+let deliveryBoys = JSON.parse(localStorage.getItem('dkh_delivery_boys') || '[]');
+let appLang = localStorage.getItem('dkh_lang') || 'en';
+
+function toggleDayMenu(){
+  const m = document.getElementById('dayFilterMenu');
+  if(m) m.classList.toggle('hidden');
+}
+
+function selectOverviewDay(type){
+  const m = document.getElementById('dayFilterMenu');
+  if(type === 'today'){
+    dayOffset = 0;
+    if(m) m.classList.add('hidden');
+    if(typeof renderAll === 'function') renderAll();
+  } else if(type === 'yesterday'){
+    dayOffset = -1;
+    if(m) m.classList.add('hidden');
+    if(typeof renderAll === 'function') renderAll();
+  } else if(type === 'custom'){
+    const inp = document.getElementById('customOverviewDate');
+    if(inp){ inp.classList.remove('hidden'); inp.showPicker ? inp.showPicker() : inp.focus(); }
+  }
+}
+
+function applyCustomOverviewDate(val){
+  if(!val) return;
+  dayOffset = Math.round((new Date(val) - new Date(todayISO)) / 86400000);
+  const m = document.getElementById('dayFilterMenu');
+  if(m) m.classList.add('hidden');
+  if(typeof renderAll === 'function') renderAll();
+  const lbl = document.getElementById('dayLbl');
+  if(lbl) lbl.textContent = val;
+}
+
+function updateMonthSalesCards(){
+  try {
+    const curYM = todayISO.slice(0,7);
+    const d = new Date(todayISO + 'T00:00:00');
+    d.setMonth(d.getMonth() - 1);
+    const prevYM = d.toISOString().slice(0,7);
+
+    const calcYM = (ym) => {
+      let buf = 0, cow = 0, milkAmt = 0, otherAmt = 0;
+      (entries || []).forEach(e => {
+        if((e.date || '').startsWith(ym)){
+          const q = Number(e.qty || 0);
+          const amt = Number(e.amount || 0);
+          if((e.type || '').toLowerCase().includes('cow')) cow += q; else buf += q;
+          milkAmt += amt;
+          otherAmt += Number(e.extra || 0);
+        }
+      });
+      return { buf, cow, totalL: buf + cow, milkAmt, otherAmt, totalAmt: milkAmt + otherAmt };
+    };
+
+    const c = calcYM(curYM);
+    const p = calcYM(prevYM);
+    const dayNum = Math.max(1, Number(todayISO.slice(8,10)));
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+    setTxt('curMonthTotalAmt', '₹' + c.totalAmt.toFixed(2));
+    setTxt('curMonthBuf', c.buf.toFixed(1) + ' L');
+    setTxt('curMonthCow', c.cow.toFixed(1) + ' L');
+    setTxt('curMonthMilk', c.totalL.toFixed(1) + ' L');
+    setTxt('curMonthMilkSales', '₹' + c.milkAmt.toFixed(2));
+    setTxt('curMonthOther', '₹' + c.otherAmt.toFixed(2));
+    setTxt('curMonthAvg', '₹' + (c.totalAmt / dayNum).toFixed(2));
+
+    setTxt('prevMonthTotalAmt', '₹' + p.totalAmt.toFixed(2));
+    setTxt('prevMonthBuf', p.buf.toFixed(1) + ' L');
+    setTxt('prevMonthCow', p.cow.toFixed(1) + ' L');
+    setTxt('prevMonthMilk', p.totalL.toFixed(1) + ' L');
+    setTxt('prevMonthMilkSales', '₹' + p.milkAmt.toFixed(2));
+    setTxt('prevMonthOther', '₹' + p.otherAmt.toFixed(2));
+    setTxt('prevMonthAvg', '₹' + (p.totalAmt / 30).toFixed(2));
+  } catch(e){}
+}
+
+function setBulkEntryDate(val){
+  if(!val) return;
+  bulkEntryISO = val;
+  const lbl = document.getElementById('bulkEntryDateLbl');
+  if(lbl) lbl.textContent = val;
+  renderBulkEntryScreen();
+}
+
+function setBulkShift(sh){
+  bulkShift = sh;
+  const am = document.getElementById('bulkShiftAM');
+  const pm = document.getElementById('bulkShiftPM');
+  if(am && pm){
+    am.className = sh === 'AM' ? 'py-2.5 rounded-full font-extrabold text-[13px] bg-[#1266e8] text-white shadow-sm flex items-center justify-center gap-1.5' : 'py-2.5 rounded-full font-extrabold text-[13px] bg-white text-slate-600 border border-slate-200 flex items-center justify-center gap-1.5';
+    pm.className = sh === 'PM' ? 'py-2.5 rounded-full font-extrabold text-[13px] bg-[#1266e8] text-white shadow-sm flex items-center justify-center gap-1.5' : 'py-2.5 rounded-full font-extrabold text-[13px] bg-white text-slate-600 border border-slate-200 flex items-center justify-center gap-1.5';
+  }
+  renderBulkEntryScreen();
+}
+
+function renderBulkEntryScreen(){
+  const wrap = document.getElementById('bulkEntryCustList');
+  if(!wrap) return;
+  const q = (document.getElementById('bulkCustSearch')?.value || '').toLowerCase();
+  const list = (customers || []).filter(c => !q || (c.name||'').toLowerCase().includes(q) || String(c.cardNo||'').includes(q) || (c.phone||'').includes(q));
+  if(!list.length){
+    wrap.innerHTML = '<div class="text-center text-slate-400 text-[13px] py-14">You haven\'t added any customers yet.</div>';
+    recalcBulkTotals();
+    return;
+  }
+  wrap.innerHTML = list.map((c, idx) => {
+    const existing = (entries || []).find(e => e.custId === c.id && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift);
+    const defaultQty = existing ? existing.qty : (bulkShift === 'AM' ? (c.amQty || 0) : (c.pmQty || 0));
+    const mType = existing ? existing.type : (c.milkType || 'Buffalo');
+    const rate = Number(mType === 'Cow' ? (c.cowRate || (dairyInfo && dairyInfo.cowRate) || 60) : (c.bufRate || (dairyInfo && dairyInfo.bufRate) || 70));
+    return `<div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
+      <div>
+        <div class="font-extrabold text-[13.5px] text-slate-800">${c.name} <span class="text-[11px] font-bold text-blue-600">#${c.cardNo || (idx+1)}</span></div>
+        <div class="text-[11px] text-slate-400">${mType} • ₹${rate}/L</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <input type="number" step="0.5" min="0" data-bulk-cust="${c.id}" data-bulk-type="${mType}" data-bulk-rate="${rate}" value="${defaultQty}" oninput="recalcBulkTotals()" class="w-20 border border-slate-200 rounded-xl px-2.5 py-1.5 text-right font-extrabold text-[13.5px] text-blue-700"/>
+        <span class="text-[11px] font-bold text-slate-400">L</span>
+      </div>
+    </div>`;
+  }).join('');
+  recalcBulkTotals();
+}
+
+function recalcBulkTotals(){
+  let totL = 0, totAmt = 0;
+  document.querySelectorAll('[data-bulk-cust]').forEach(inp => {
+    const q = Number(inp.value || 0);
+    const r = Number(inp.dataset.bulkRate || 70);
+    if(q > 0){ totL += q; totAmt += q * r; }
+  });
+  const el = document.getElementById('bulkTotalSummary');
+  if(el) el.textContent = `${totL.toFixed(1)} L • ₹${totAmt.toFixed(0)}`;
+}
+
+function saveAllBulkEntries(){
+  let savedCount = 0;
+  document.querySelectorAll('[data-bulk-cust]').forEach(inp => {
+    const custId = inp.dataset.bulkCust;
+    const qty = Number(inp.value || 0);
+    const type = inp.dataset.bulkType || 'Buffalo';
+    const rate = Number(inp.dataset.bulkRate || 70);
+    entries = (entries || []).filter(e => !(e.custId === custId && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift));
+    if(qty > 0){
+      entries.push({ id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), custId, date: bulkEntryISO, shift: bulkShift, type, qty, rate, amount: qty * rate });
+      savedCount++;
+    }
+  });
+  if(typeof persist === 'function') persist();
+  if(typeof renderAll === 'function') renderAll();
+  toast(`${savedCount} entries saved for ${bulkEntryISO} (${bulkShift}) ✓`);
+}
+
+function openPurchaseModal(){
+  const d = document.getElementById('purchaseDlg');
+  const dt = document.getElementById('purDate');
+  if(dt && !dt.value) dt.value = todayISO;
+  renderPurchases();
+  if(d) d.showModal();
+}
+
+function saveMilkPurchase(){
+  const date = document.getElementById('purDate').value || todayISO;
+  const type = document.getElementById('purType').value;
+  const liters = Number(document.getElementById('purLiters').value || 0);
+  const rate = Number(document.getElementById('purRate').value || 0);
+  if(liters <= 0 || rate <= 0){ toast('Liters aur Rate bharein'); return; }
+  milkPurchases.unshift({ id: Date.now(), date, type, liters, rate, amount: liters * rate });
+  localStorage.setItem('dkh_purchases', JSON.stringify(milkPurchases));
+  document.getElementById('purLiters').value = '';
+  renderPurchases();
+  toast('Milk Purchase saved ✓');
+}
+
+function renderPurchases(){
+  const curYM = todayISO.slice(0,7);
+  const sales = (entries || []).filter(e => (e.date||'').startsWith(curYM)).reduce((s,e)=>s+Number(e.amount||0),0);
+  const pur = milkPurchases.filter(p => (p.date||'').startsWith(curYM)).reduce((s,p)=>s+Number(p.amount||0),0);
+  const profit = sales - pur;
+  const box = document.getElementById('plSummaryBox');
+  if(box){
+    box.innerHTML = `<div><span class="block text-slate-400">Month Sales</span><span class="font-extrabold text-blue-700">₹${sales.toFixed(0)}</span></div>
+      <div><span class="block text-slate-400">Purchase</span><span class="font-extrabold text-orange-600">₹${pur.toFixed(0)}</span></div>
+      <div><span class="block text-slate-400">Net Profit</span><span class="font-extrabold ${profit>=0?'text-emerald-600':'text-red-600'}">₹${profit.toFixed(0)}</span></div>`;
+  }
+  const list = document.getElementById('purchaseList');
+  if(list){
+    list.innerHTML = milkPurchases.length ? milkPurchases.slice(0,15).map(p => `<div class="flex justify-between items-center bg-slate-50 px-3 py-2 rounded-xl"><span><b>${p.date}</b> • ${p.type} (${p.liters}L @ ₹${p.rate})</span><span class="font-extrabold text-slate-800">₹${p.amount.toFixed(0)}</span></div>`).join('') : '<div class="text-center text-slate-400 py-3">No purchase records yet</div>';
+  }
+}
+
+function openDeliveryBoyModal(){
+  renderDeliveryBoys();
+  const d = document.getElementById('deliveryBoyDlg');
+  if(d) d.showModal();
+}
+
+function addDeliveryBoy(){
+  const name = document.getElementById('dbName').value.trim();
+  const phone = document.getElementById('dbPhone').value.trim();
+  if(!name){ toast('Delivery boy ka naam likhein'); return; }
+  deliveryBoys.push({ id: Date.now(), name, phone });
+  localStorage.setItem('dkh_delivery_boys', JSON.stringify(deliveryBoys));
+  document.getElementById('dbName').value = '';
+  document.getElementById('dbPhone').value = '';
+  renderDeliveryBoys();
+  toast('Delivery Boy added ✓');
+}
+
+function removeDeliveryBoy(id){
+  deliveryBoys = deliveryBoys.filter(b => b.id !== id);
+  localStorage.setItem('dkh_delivery_boys', JSON.stringify(deliveryBoys));
+  renderDeliveryBoys();
+}
+
+function renderDeliveryBoys(){
+  const list = document.getElementById('deliveryBoyList');
+  if(!list) return;
+  list.innerHTML = deliveryBoys.length ? deliveryBoys.map(b => `<div class="flex items-center justify-between bg-slate-50 px-3 py-2.5 rounded-xl"><div><div class="font-extrabold text-slate-800">${b.name}</div><div class="text-[11px] text-slate-400">${b.phone || 'No mobile'}</div></div><button onclick="removeDeliveryBoy(${b.id})" class="text-red-500 text-xs font-bold px-2 py-1">Remove</button></div>`).join('') : '<div class="text-center text-slate-400 py-4">No delivery boy added yet</div>';
+}
+
+function toggleAppLang(){
+  appLang = appLang === 'en' ? 'hi' : 'en';
+  localStorage.setItem('dkh_lang', appLang);
+  const lbl = document.getElementById('appLangLbl');
+  if(lbl) lbl.textContent = appLang === 'hi' ? 'वर्तमान भाषा: हिंदी / Hinglish' : 'Current: English / Hinglish';
+  toast(appLang === 'hi' ? 'भाषा हिंदी में सेट हो गई ✓' : 'Language set to English ✓');
+}
+
+const _origGo = window.go;
+window.go = function(tab){
+  if(typeof _origGo === 'function') _origGo(tab);
+  if(tab === 'addentry'){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+    const s = document.getElementById('scr-addentry');
+    if(s) s.classList.add('on');
+    renderBulkEntryScreen();
+  }
+  updateMonthSalesCards();
+};
+
+const _origRenderAll = window.renderAll;
+window.renderAll = function(){
+  if(typeof _origRenderAll === 'function') _origRenderAll();
+  updateMonthSalesCards();
+};
+setTimeout(updateMonthSalesCards, 400);
+</script>
 </body>
 </html>
+
 
 
 
