@@ -4239,7 +4239,7 @@ async function exportCSV(){
     const headers = ['Customer Name', 'Phone', 'Buffalo (L)', 'Cow (L)', 'Total Milk (L)', 'Total Bill (Rs)', 'Received (Rs)', 'Pending Due (Rs)'];
     const rows = summary.custRows.map(r => [
       '"' + String(r.name).replace(/"/g, '""') + '"',
-      '"' + String(r.phone).replace(/"/g, '""') + '"',
+      r.phone ? '="' + String(r.phone).replace(/"/g, '""') + '"' : '""',
       r.bufL.toFixed(2),
       r.cowL.toFixed(2),
       r.totalL.toFixed(2),
