@@ -1307,6 +1307,7 @@ function saveSheetEntry(){
 
 /* ================= DASHBOARD ================= */
 function renderDashboard(){
+  setTimeout(() => { if(typeof updateMonthSalesCards === 'function') updateMonthSalesCards(); }, 20);
   const d = new Date(); d.setDate(d.getDate()+dayOffset);
   const iso = d.toISOString().slice(0,10);
   $('todayLbl1').textContent = fmtShort(iso);
@@ -2228,23 +2229,25 @@ function updateMonthSalesCards(){
     setTxt('prevMonthName', monthNames[prevD.getMonth()] + ' ' + prevD.getFullYear());
 
     const calcYM = (ym) => {
+      const mList = (entries || []).filter(e => String(e.date || '').startsWith(ym));
       let buf = 0, cow = 0, milkAmt = 0, otherAmt = 0;
-      (entries || []).forEach(e => {
-        const dt = String(e.date || e.entryDate || localToday);
-        if(dt.startsWith(ym)){
-          let q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
-          if(!q && e.ml) q = Number(e.ml) / 1000;
-          const r = Number(e.rate ?? e.price ?? 70);
-          const amt = Number(e.amount ?? e.total ?? e.cost ?? (q * r));
-          const tp = String(e.type || e.milkType || 'Buffalo').toLowerCase();
-          if(tp.includes('cow') || tp === 'c') cow += q; else buf += q;
-          milkAmt += amt;
-          otherAmt += Number(e.extra ?? e.other ?? e.otherAmount ?? 0);
+      mList.forEach(e => {
+        const b = Number(e.buf || 0);
+        const c = Number(e.cow || 0);
+        const ex = Number(e.extra || 0);
+        buf += b;
+        cow += c;
+        otherAmt += ex;
+        if(typeof entryAmount === 'function'){
+          milkAmt += Math.max(0, entryAmount(e) - ex);
+        } else {
+          const custObj = typeof custById === 'function' ? custById(e.cust) : null;
+          milkAmt += b * (custObj?.bufRate || 70) + c * (custObj?.cowRate || 60);
         }
       });
       (packetSales || []).forEach(ps => {
-        if(String(ps.date || '').startsWith(ym)){
-          otherAmt += Number(ps.amount ?? ps.total ?? 0);
+        if(String(ps.date || '').startsWith(ym) && typeof packetAmount === 'function'){
+          otherAmt += Number(packetAmount(ps) || 0);
         }
       });
       return { buf, cow, totalL: buf + cow, milkAmt, otherAmt, totalAmt: milkAmt + otherAmt };
@@ -2272,13 +2275,9 @@ function updateMonthSalesCards(){
 
     let amB = 0, amC = 0, pmB = 0, pmC = 0;
     (entries || []).forEach(e => {
-      if(String(e.date || e.entryDate || '') === localToday){
-        let q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
-        if(!q && e.ml) q = Number(e.ml) / 1000;
-        const isCow = String(e.type || e.milkType || '').toLowerCase().includes('cow');
-        const isPM = String(e.shift || 'AM').toUpperCase() === 'PM';
-        if(isPM){ if(isCow) pmC += q; else pmB += q; }
-        else { if(isCow) amC += q; else amB += q; }
+      if(String(e.date || '') === localToday){
+        if((e.shift || 'AM') === 'PM'){ pmB += Number(e.buf || 0); pmC += Number(e.cow || 0); }
+        else { amB += Number(e.buf || 0); amC += Number(e.cow || 0); }
       }
     });
     setTxt('custActiveCountLbl', (customers || []).length + ' active customers');
@@ -2286,6 +2285,7 @@ function updateMonthSalesCards(){
     setTxt('custTopPM', `B ${pmB}L | C ${pmC}L`);
   } catch(e){}
 }
+
 function setBulkEntryDate(val){
   if(!val) return;
   bulkEntryISO = val;
@@ -2309,24 +2309,24 @@ function renderBulkEntryScreen(){
   const wrap = document.getElementById('bulkEntryCustList');
   if(!wrap) return;
   const q = (document.getElementById('bulkCustSearch')?.value || '').toLowerCase();
-  const list = (customers || []).filter(c => !q || (c.name||'').toLowerCase().includes(q) || String(c.cardNo||'').includes(q) || (c.phone||'').includes(q));
+  const list = (customers || []).filter(c => !q || (c.name||'').toLowerCase().includes(q) || String(c.card||'').includes(q) || (c.phone||'').includes(q));
   if(!list.length){
     wrap.innerHTML = '<div class="text-center text-slate-400 text-[13px] py-14">You haven\'t added any customers yet.</div>';
     recalcBulkTotals();
     return;
   }
   wrap.innerHTML = list.map((c, idx) => {
-    const existing = (entries || []).find(e => e.custId === c.id && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift);
-    const defaultQty = existing ? existing.qty : (bulkShift === 'AM' ? (c.amQty || 0) : (c.pmQty || 0));
-    const mType = existing ? existing.type : (c.milkType || 'Buffalo');
-    const rate = Number(mType === 'Cow' ? (c.cowRate || (dairyInfo && dairyInfo.cowRate) || 60) : (c.bufRate || (dairyInfo && dairyInfo.bufRate) || 70));
+    const existing = (entries || []).find(e => e.cust === c.id && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift);
+    const isCow = Number(c.cowQty || 0) > 0 && Number(c.bufQty || 0) === 0;
+    const defaultQty = existing ? (isCow ? existing.cow : existing.buf) : (isCow ? (c.cowQty || 0) : (c.bufQty || 0));
+    const rate = Number(isCow ? (c.cowRate || 60) : (c.bufRate || 70));
     return `<div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
       <div>
-        <div class="font-extrabold text-[13.5px] text-slate-800">${c.name} <span class="text-[11px] font-bold text-blue-600">#${c.cardNo || (idx+1)}</span></div>
-        <div class="text-[11px] text-slate-400">${mType} • ₹${rate}/L</div>
+        <div class="font-extrabold text-[13.5px] text-slate-800">${c.name} <span class="text-[11px] font-bold text-blue-600">#${c.card || (idx+1)}</span></div>
+        <div class="text-[11px] text-slate-400">${isCow ? 'Cow' : 'Buffalo'} • ₹${rate}/L</div>
       </div>
       <div class="flex items-center gap-1.5">
-        <input type="number" step="0.5" min="0" data-bulk-cust="${c.id}" data-bulk-type="${mType}" data-bulk-rate="${rate}" value="${defaultQty}" oninput="recalcBulkTotals()" class="w-20 border border-slate-200 rounded-xl px-2.5 py-1.5 text-right font-extrabold text-[13.5px] text-blue-700"/>
+        <input type="number" step="0.5" min="0" data-bulk-cust="${c.id}" data-bulk-iscow="${isCow?1:0}" data-bulk-rate="${rate}" value="${defaultQty}" oninput="recalcBulkTotals()" class="w-20 border border-slate-200 rounded-xl px-2.5 py-1.5 text-right font-extrabold text-[13.5px] text-blue-700"/>
         <span class="text-[11px] font-bold text-slate-400">L</span>
       </div>
     </div>`;
@@ -2348,21 +2348,23 @@ function recalcBulkTotals(){
 function saveAllBulkEntries(){
   let savedCount = 0;
   document.querySelectorAll('[data-bulk-cust]').forEach(inp => {
-    const custId = inp.dataset.bulkCust;
+    const custId = Number(inp.dataset.bulkCust) || inp.dataset.bulkCust;
     const qty = Number(inp.value || 0);
-    const type = inp.dataset.bulkType || 'Buffalo';
-    const rate = Number(inp.dataset.bulkRate || 70);
-    entries = (entries || []).filter(e => !(e.custId === custId && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift));
+    const isCow = inp.dataset.bulkIscow === '1';
+    const idx = entries.findIndex(e => e.cust == custId && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift);
     if(qty > 0){
-      entries.push({ id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), custId, date: bulkEntryISO, shift: bulkShift, type, qty, rate, amount: qty * rate });
+      const rec = { cust: custId, date: bulkEntryISO, shift: bulkShift, buf: isCow ? 0 : qty, cow: isCow ? qty : 0, extra: 0, holiday: false };
+      if(idx >= 0) Object.assign(entries[idx], rec); else entries.push({ id: Date.now() + savedCount, ...rec });
       savedCount++;
+    } else if(idx >= 0){
+      entries.splice(idx, 1);
     }
   });
-  if(typeof persist === 'function') persist();
-  if(typeof renderAll === 'function') renderAll();
+  if(typeof persistData === 'function') persistData();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
   toast(`${savedCount} entries saved for ${bulkEntryISO} (${bulkShift}) ✓`);
 }
-
 function openPurchaseModal(){
   const d = document.getElementById('purchaseDlg');
   const dt = document.getElementById('purDate');
@@ -2465,6 +2467,8 @@ window.persist = function(){
 </script>
 </body>
 </html>
+
+
 
 
 
