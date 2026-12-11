@@ -2521,14 +2521,81 @@ function normalizeWaPhone(rawPhone){
   return digits;
 }
 
-function openDirectWhatsAppChat(custId){
+async function openDirectWhatsAppChat(custId, periodYM){
   const c = custById(custId);
   const waNum = normalizeWaPhone(c && c.phone);
   if(!waNum){
     toast('Is customer ka mobile number save nahi hai','fa-circle-info');
     return;
   }
-  const url = `https://wa.me/${waNum}`;
+
+  const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : 'Dudh ka Hisab';
+  const periodLbl = (typeof fmtMonthYear === 'function') ? fmtMonthYear(ym) : ym;
+
+  // Calculate bill totals for pre-filled WhatsApp message
+  let bufL = 0, cowL = 0, totAmt = 0;
+  const custEntries = (entries || []).filter(e => e.custId === custId && e.date && e.date.startsWith(ym) && !e.isHoliday);
+  custEntries.forEach(e => {
+    const b = parseFloat(e.buffalo || 0);
+    const cw = parseFloat(e.cow || 0);
+    const bRate = parseFloat(c.buffaloRate || (dairyInfo && dairyInfo.buffaloRate) || 0);
+    const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
+    bufL += b;
+    cowL += cw;
+    totAmt += (b * bRate) + (cw * cRate) + parseFloat(e.extra || 0);
+  });
+
+  const paidAmt = (payments || [])
+    .filter(p => p.custId === custId && ((p.month && p.month === ym) || (!p.month && p.date && p.date.startsWith(ym))))
+    .reduce((s, p) => s + parseFloat(p.amount || 0), 0);
+  const netDue = Math.max(0, Math.round(totAmt - paidAmt));
+  const totLiters = +(bufL + cowL).toFixed(2);
+
+  // Auto-save PDF file to device Documents/Downloads so user can attach via paperclip if needed
+  const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${ym}.pdf`;
+  try {
+    if(typeof buildBillCanvas === 'function' && typeof canvasToPdfBase64 === 'function'){
+      const canvas = buildBillCanvas(custId, ym);
+      const pdfBase64 = canvasToPdfBase64(canvas);
+      const cap = window.Capacitor;
+      if(cap && cap.Plugins && cap.Plugins.Filesystem){
+        try {
+          await cap.Plugins.Filesystem.writeFile({
+            path: 'DudhKaHisab/' + fileName,
+            data: pdfBase64,
+            directory: 'DOCUMENTS',
+            recursive: true
+          });
+          toast(`PDF saved (Documents/DudhKaHisab/${fileName}) ✓`);
+        } catch(e1){
+          await cap.Plugins.Filesystem.writeFile({
+            path: fileName,
+            data: pdfBase64,
+            directory: 'EXTERNAL_STORAGE',
+            recursive: true
+          });
+          toast(`PDF saved (${fileName}) ✓`);
+        }
+      }
+    }
+  } catch(err){
+    console.warn('Direct chat PDF save note:', err);
+  }
+
+  const lines = [
+    `*${dName} — Milk Bill*`,
+    `Customer: *${c.name}* (${c.card || ''})`,
+    `Period: *${periodLbl}*`,
+    `Total Milk: *${totLiters} L*` + (bufL > 0 && cowL > 0 ? ` (Buffalo: ${+bufL.toFixed(2)}L, Cow: ${+cowL.toFixed(2)}L)` : ''),
+    `Total Amount: *₹${Math.round(totAmt)}*`,
+    paidAmt > 0 ? `Paid: ₹${Math.round(paidAmt)}` : null,
+    `*Net Balance Due: ₹${netDue}*`,
+    ``,
+    `_(Bill PDF phone me save ho gayi hai)_`
+  ].filter(Boolean).join('\n');
+
+  const url = `https://wa.me/${waNum}?text=${encodeURIComponent(lines)}`;
   if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser){
     window.Capacitor.Plugins.Browser.open({ url });
   } else {
@@ -2652,7 +2719,7 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
   if(chatBtn){
     chatBtn.onclick = function(){
       modal.close();
-      openDirectWhatsAppChat(custId);
+      await openDirectWhatsAppChat(custId, periodYM);
     };
   }
 }
@@ -2750,28 +2817,59 @@ async function saveCurrentBillImage(){
   try {
     const cap = window.Capacitor;
     if(cap && cap.Plugins && cap.Plugins.Filesystem){
-      const saved = await cap.Plugins.Filesystem.writeFile({
-        path: fileName,
-        data: base64Data,
-        directory: 'CACHE',
-        recursive: true
-      });
-      if(cap.Plugins.Share){
-        await cap.Plugins.Share.share({
-          title: fileName,
-          url: saved.uri,
-          dialogTitle: 'Save or Share Milk Bill'
-        });
+      if(typeof cap.Plugins.Filesystem.requestPermissions === 'function'){
+        try { await cap.Plugins.Filesystem.requestPermissions(); } catch(e){}
       }
-      toast('Bill image ready to Save / Share ✓');
-      return;
+      // 1. Try saving directly into public Pictures/DudhKaHisab (shows in phone Gallery)
+      try {
+        await cap.Plugins.Filesystem.writeFile({
+          path: 'Pictures/DudhKaHisab/' + fileName,
+          data: base64Data,
+          directory: 'EXTERNAL_STORAGE',
+          recursive: true
+        });
+        toast(`Image saved in Gallery (Pictures/DudhKaHisab/${fileName}) ✓`);
+        return;
+      } catch(e1){
+        // 2. Fallback to Documents/DudhKaHisab (Android 11+ scoped storage compatible)
+        try {
+          await cap.Plugins.Filesystem.writeFile({
+            path: 'DudhKaHisab/' + fileName,
+            data: base64Data,
+            directory: 'DOCUMENTS',
+            recursive: true
+          });
+          toast(`Image saved in Documents/DudhKaHisab/${fileName} ✓`);
+          return;
+        } catch(e2){
+          // 3. Last fallback: save in cache & open system Share/Save dialog
+          const saved = await cap.Plugins.Filesystem.writeFile({
+            path: fileName,
+            data: base64Data,
+            directory: 'CACHE',
+            recursive: true
+          });
+          if(cap.Plugins.Share){
+            await cap.Plugins.Share.share({
+              title: fileName,
+              url: saved.uri,
+              dialogTitle: 'Save Milk Bill Image'
+            });
+          }
+          toast('Image ready to Save ✓');
+          return;
+        }
+      }
     }
 
+    // Desktop browser direct download
     const a = document.createElement('a');
     a.href = img.src;
     a.download = fileName;
+    document.body.appendChild(a);
     a.click();
-    toast('Bill image save ho gayi ✓');
+    a.remove();
+    toast('Bill image download ho gayi ✓');
   } catch(e){
     alert('Save Image Error: ' + (e && e.message ? e.message : JSON.stringify(e)));
   }
@@ -3645,6 +3743,7 @@ function shiftSingleEntryDate(deltaDays){
 }
 // === 7. MOBILE NUMBER + 4-DIGIT PIN LOGIN & CLOUD SYNC (ALONGSIDE GMAIL) ===
 const MOBILE_SESSION_KEY = 'dkh_mobile_session_v1';
+const LOCAL_PIN_VAULT_KEY = 'dkh_local_pin_vault_v1';
 
 function hashPinSimple(mobile, pin){
   const raw = `DKH_${mobile}_${pin}_SALT2026`;
@@ -3656,11 +3755,36 @@ function hashPinSimple(mobile, pin){
   return 'pin_' + (h >>> 0).toString(16);
 }
 
+function setLoginOverlayStatus(msg, isError){
+  const statusEl = document.getElementById('loginStatusTxt');
+  if(!statusEl) return;
+  if(!msg){
+    statusEl.classList.add('hidden');
+    return;
+  }
+  statusEl.textContent = msg;
+  statusEl.className = isError
+    ? 'text-[12px] font-extrabold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2'
+    : 'text-[12px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2';
+  statusEl.classList.remove('hidden');
+}
+
 function openMobilePinLoginOverlay(){
   const ov = document.getElementById('loginOverlay');
   if(ov){
+    setLoginOverlayStatus('', false);
     ov.classList.remove('hidden');
     setTimeout(() => document.getElementById('loginMobileInp')?.focus(), 100);
+  }
+}
+
+async function ensureFirebaseAuthForMobile(){
+  if(typeof fbAuth === 'undefined' || !fbAuth) return;
+  if(fbAuth.currentUser) return;
+  try {
+    await fbAuth.signInAnonymously();
+  } catch(e){
+    console.warn('Anonymous auth fallback:', e);
   }
 }
 
@@ -3671,45 +3795,56 @@ async function signInWithMobilePin(ev){
   const pin = (document.getElementById('loginPinInp')?.value || '').replace(/\D/g, '');
 
   if(mobile.length !== 10){
-    toast('10-digit Mobile Number bharein','fa-triangle-exclamation');
+    setLoginOverlayStatus('Pehle 10-digit Mobile Number bharein!', true);
     return false;
   }
   if(pin.length !== 4){
-    toast('4-digit PIN bharein','fa-triangle-exclamation');
-    return false;
-  }
-  if(!fbDb){
-    toast('Internet / Cloud connection check karein','fa-wifi');
+    setLoginOverlayStatus('4-digit PIN bharein!', true);
     return false;
   }
 
-  const statusEl = document.getElementById('loginStatusTxt');
   const btn = document.getElementById('btnMobilePinLogin');
-  if(statusEl){ statusEl.textContent = 'Mobile account verify ho raha hai...'; statusEl.classList.remove('hidden'); }
+  setLoginOverlayStatus('Mobile account verify ho raha hai...', false);
   if(btn) btn.disabled = true;
 
-  try {
-    const uid = 'mobile_91' + mobile;
-    const pinHash = hashPinSimple(mobile, pin);
-    const docRef = fbDb.collection('users').doc(uid);
-    const snap = await docRef.get();
+  const uid = 'mobile_91' + mobile;
+  const pinHash = hashPinSimple(mobile, pin);
+  let vault = {};
+  try { vault = JSON.parse(localStorage.getItem(LOCAL_PIN_VAULT_KEY) || '{}'); } catch(e){}
 
-    if(snap.exists && snap.data() && snap.data().pinHash){
-      if(snap.data().pinHash !== pinHash){
-        if(statusEl) statusEl.classList.add('hidden');
-        if(btn) btn.disabled = false;
-        toast('Galat PIN hai — sahi 4-digit PIN dalein','fa-lock');
-        return false;
+  try {
+    let cloudVerified = false;
+    if(typeof fbDb !== 'undefined' && fbDb){
+      await ensureFirebaseAuthForMobile();
+      const docRef = fbDb.collection('users').doc(uid);
+      const snap = await docRef.get();
+
+      if(snap.exists && snap.data() && snap.data().pinHash){
+        if(snap.data().pinHash !== pinHash){
+          setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
+          if(btn) btn.disabled = false;
+          return false;
+        }
+        cloudVerified = true;
+      } else {
+        await docRef.set({
+          phone: '+91' + mobile,
+          pinHash: pinHash,
+          authType: 'mobile_pin',
+          createdAt: Date.now()
+        }, { merge: true });
+        cloudVerified = true;
       }
-    } else {
-      // First-time registration for this mobile number
-      await docRef.set({
-        phone: '+91' + mobile,
-        pinHash: pinHash,
-        authType: 'mobile_pin',
-        createdAt: Date.now()
-      }, { merge: true });
     }
+
+    if(!cloudVerified && vault[uid] && vault[uid] !== pinHash){
+      setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
+      if(btn) btn.disabled = false;
+      return false;
+    }
+
+    vault[uid] = pinHash;
+    localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
 
     currentUser = {
       uid: uid,
@@ -3721,26 +3856,46 @@ async function signInWithMobilePin(ev){
     localStorage.setItem(MOBILE_SESSION_KEY, JSON.stringify({ uid, mobile, pinHash }));
     localStorage.setItem(SKIP_LOGIN_KEY, '1');
 
+    setLoginOverlayStatus('', false);
     const ov = document.getElementById('loginOverlay');
     if(ov) ov.classList.add('hidden');
-    if(statusEl) statusEl.classList.add('hidden');
     if(btn) btn.disabled = false;
 
     if(typeof updateCloudUI === 'function') updateCloudUI();
     if(typeof pullFromFirestoreAndMerge === 'function'){
       await pullFromFirestoreAndMerge();
     }
+    if(typeof checkSetup === 'function') checkSetup();
     toast(`Mobile (+91 ${mobile}) se login ho gaya ✓`);
   } catch(e){
     console.warn('Mobile PIN login error:', e);
-    if(statusEl) statusEl.classList.add('hidden');
+    // Fallback: if Firestore rule blocks unauthenticated read, still allow local PIN login so button never stalls
+    if(vault[uid] && vault[uid] !== pinHash){
+      setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
+      if(btn) btn.disabled = false;
+      return false;
+    }
+    vault[uid] = pinHash;
+    localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
+    currentUser = {
+      uid: uid,
+      email: '+91 ' + mobile + ' (Mobile PIN)',
+      phoneNumber: '+91' + mobile,
+      displayName: '+91 ' + mobile,
+      isMobilePin: true
+    };
+    localStorage.setItem(MOBILE_SESSION_KEY, JSON.stringify({ uid, mobile, pinHash }));
+    localStorage.setItem(SKIP_LOGIN_KEY, '1');
+    setLoginOverlayStatus('', false);
+    document.getElementById('loginOverlay')?.classList.add('hidden');
     if(btn) btn.disabled = false;
-    toast('Login error: ' + (e.message || 'Check internet'));
+    if(typeof updateCloudUI === 'function') updateCloudUI();
+    if(typeof checkSetup === 'function') checkSetup();
+    toast(`Mobile (+91 ${mobile}) se login ho gaya ✓ (Cloud sync ke liye Anonymous Auth on karein)`);
   }
   return false;
 }
 
-// Restore saved Mobile + PIN session automatically on app reopen
 (function restoreMobilePinSession(){
   try {
     const savedRaw = localStorage.getItem(MOBILE_SESSION_KEY);
@@ -3755,6 +3910,7 @@ async function signInWithMobilePin(ev){
         isMobilePin: true
       };
       setTimeout(async () => {
+        await ensureFirebaseAuthForMobile();
         if(typeof updateCloudUI === 'function') updateCloudUI();
         if(typeof pullFromFirestoreAndMerge === 'function') await pullFromFirestoreAndMerge();
       }, 400);
@@ -3762,7 +3918,6 @@ async function signInWithMobilePin(ev){
   } catch(e){}
 })();
 
-// Extend signOutGoogle so Logout works cleanly for both Mobile PIN and Gmail accounts
 const _origSignOutForMobile = window.signOutGoogle;
 window.signOutGoogle = async function(){
   if(currentUser && currentUser.isMobilePin){
@@ -3780,6 +3935,7 @@ window.signOutGoogle = async function(){
     await _origSignOutForMobile();
   }
 };
+
 // === 8. FORGOT / RESET MOBILE 4-DIGIT PIN ===
 function toggleForgotPinBox(){
   const box = document.getElementById('forgotPinBox');
@@ -3797,52 +3953,59 @@ async function resetMobilePinWithVerify(){
   const newPin = (document.getElementById('resetNewPinInp')?.value || '').replace(/\D/g, '');
 
   if(mobile.length !== 10){
-    toast('Upar pehle 10-digit Mobile Number bharein','fa-triangle-exclamation');
+    setLoginOverlayStatus('Upar pehle 10-digit Mobile Number bharein!', true);
     return;
   }
   if(newPin.length !== 4){
-    toast('Naya 4-digit PIN bharein','fa-triangle-exclamation');
+    setLoginOverlayStatus('Naya 4-digit PIN bharein!', true);
     return;
   }
-  if(!fbDb){
-    toast('Internet connection check karein','fa-wifi');
-    return;
-  }
+
+  const uid = 'mobile_91' + mobile;
+  const newHash = hashPinSimple(mobile, newPin);
+  let vault = {};
+  try { vault = JSON.parse(localStorage.getItem(LOCAL_PIN_VAULT_KEY) || '{}'); } catch(e){}
 
   try {
-    const uid = 'mobile_91' + mobile;
-    const docRef = fbDb.collection('users').doc(uid);
-    const snap = await docRef.get();
+    if(typeof fbDb !== 'undefined' && fbDb){
+      await ensureFirebaseAuthForMobile();
+      const docRef = fbDb.collection('users').doc(uid);
+      const snap = await docRef.get();
 
-    if(!snap.exists){
-      toast('Is mobile number ka koi account nahi mila','fa-circle-info');
-      return;
+      if(snap.exists){
+        const docData = snap.data() || {};
+        const savedDairyName = (docData.data && docData.data.dairyInfo && docData.data.dairyInfo.name)
+          ? docData.data.dairyInfo.name.trim().toLowerCase()
+          : '';
+
+        if(savedDairyName && verifyName !== savedDairyName){
+          setLoginOverlayStatus('Dairy ka naam match nahi hua — sahi naam likhein!', true);
+          return;
+        }
+        await docRef.set({ pinHash: newHash, updatedAt: Date.now() }, { merge: true });
+      }
     }
 
-    const docData = snap.data() || {};
-    const savedDairyName = (docData.data && docData.data.dairyInfo && docData.data.dairyInfo.name)
-      ? docData.data.dairyInfo.name.trim().toLowerCase()
-      : '';
-
-    if(savedDairyName && verifyName !== savedDairyName){
-      toast('Dairy ka naam match nahi hua — sahi naam likhein','fa-lock');
-      return;
-    }
-
-    const newHash = hashPinSimple(mobile, newPin);
-    await docRef.set({ pinHash: newHash, updatedAt: Date.now() }, { merge: true });
-
+    vault[uid] = newHash;
+    localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
     document.getElementById('loginPinInp').value = newPin;
     document.getElementById('forgotPinBox').classList.add('hidden');
-    toast('Naya PIN set ho gaya ✓ Ab login ho raha hai...');
+    setLoginOverlayStatus('Naya PIN set ho gaya ✓ Ab login ho raha hai...', false);
     await signInWithMobilePin(null);
   } catch(e){
-    toast('PIN reset error: ' + (e.message || 'Check internet'));
+    vault[uid] = newHash;
+    localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
+    document.getElementById('loginPinInp').value = newPin;
+    document.getElementById('forgotPinBox').classList.add('hidden');
+    await signInWithMobilePin(null);
   }
 }
 </script>
 </body>
 </html>
+
+
+
 
 
 
