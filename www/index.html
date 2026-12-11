@@ -1582,6 +1582,7 @@ function renderCustomers(){
         <div><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-moon text-indigo-400"></i> Evening</div><b class="text-[12px] text-slate-800">${pmDisp}</b></div>
       </div>
       <div class="flex items-center gap-2 mt-3 relative">
+      <button onclick="openBulkDialog(${c.id})" class="bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[11.5px] px-2.5 py-2.5 rounded-xl flex items-center gap-1 shrink-0 active:scale-95"><i class="fa-regular fa-calendar-plus"></i> Bulk Entry</button>
         <button onclick="openAddEntrySheet(${c.id})" class="flex-1 bg-blue-600 text-white font-bold text-[12.5px] py-2.5 rounded-full shadow-md shadow-blue-600/25"><i class="fa-solid fa-plus mr-1"></i> Add Entry</button>
         <button onclick="openBill(${c.id}, todayISO.slice(0,7))" class="border border-slate-200 text-slate-700 font-bold text-[12.5px] px-4 py-2.5 rounded-full bg-white">Bill</button>
         <div class="relative">
@@ -2681,7 +2682,7 @@ let editTableCustId = null;
 let editTableShift = 'AM';
 let editingEntryRecordId = null;
 
-window.openEntrySheet = function(custId, defaultShift){
+window.openAddEntrySheet = window.openEntrySheet = function(custId, defaultShift){
   editTableCustId = custId;
   editTableShift = defaultShift || 'AM';
   const c = typeof custById === 'function' ? custById(custId) : null;
@@ -2884,6 +2885,7 @@ if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged =
 </script>
 </body>
 </html>
+
 
 
 
