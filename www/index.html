@@ -1765,7 +1765,8 @@ function showHolidayReplaceConfirm(message, onConfirm){
 
 function finalizeCustomerHolidaySave(custId, date, reason, shift, existingEntries){
   if(existingEntries && existingEntries.length > 0){
-    entries = (entries || []).filter(e => !existingEntries.includes(e));
+    entries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
+    .filter(e => !existingEntries.includes(e));
   }
   const idx = customerHolidays.findIndex(h=>h.cust==custId && h.date===date && (h.shift||'ALL')===shift);
   if(idx>=0){
@@ -1791,7 +1792,8 @@ function saveCustomerHoliday(ev){
   const shift = document.getElementById('holShiftSelect')?.value || 'ALL';
   if(!custId || !date || !reason) return false;
 
-  const existingEntries = (entries || []).filter(e => {
+  const existingEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
+    .filter(e => {
     if(String(e.cust) !== String(custId) || e.date !== date) return false;
     if(shift === 'ALL') return true;
     return (e.shift || 'AM') === shift;
@@ -2130,7 +2132,7 @@ function renderBilling(){
       </button>
       <span class="text-right shrink-0 flex items-center gap-2.5">
         <button onclick="openBill(${c.id}, '${selectedBillMonth}')" class="font-extrabold ${due>0?'text-orange-600':'text-green-600'} text-[14px]">${due>0?inr(due):'Paid ✓'}</button>
-        <button onclick="sharePrintableBill(${c.id}, '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Printable Bill"><i class="fa-brands fa-whatsapp"></i></button>
+        <button onclick="sharePrintableBill('${c.id}', '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Printable Bill"><i class="fa-brands fa-whatsapp"></i></button>
       </span>
     </div>`;
   }).join('') || `<p class="py-5 text-center text-[12.5px] text-slate-400">Is filter me koi customer nahi hai.</p>`;
@@ -2521,22 +2523,17 @@ function normalizeWaPhone(rawPhone){
   return digits;
 }
 
-async function openDirectWhatsAppChat(custId, periodYM){
+function buildCustomerBillText(custId, periodYM){
   const c = custById(custId);
-  const waNum = normalizeWaPhone(c && c.phone);
-  if(!waNum){
-    toast('Is customer ka mobile number save nahi hai','fa-circle-info');
-    return;
-  }
-
+  if(!c) return "";
   const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : 'Dudh ka Hisab';
-  const periodLbl = (typeof fmtMonthYear === 'function') ? fmtMonthYear(ym) : ym;
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "Dudh ka Hisab";
+  const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
 
   let bufL = 0, cowL = 0, totAmt = 0;
-  const custEntries = (entries || [])
+  const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
     .filter(e => e.custId === custId && e.date && e.date.startsWith(ym) && !e.isHoliday)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || '').localeCompare(String(b.shift || '')));
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
 
   const bRate = parseFloat(c.buffaloRate || (dairyInfo && dairyInfo.buffaloRate) || 0);
   const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
@@ -2551,85 +2548,129 @@ async function openDirectWhatsAppChat(custId, periodYM){
     cowL += cw;
     totAmt += rowAmt;
 
-    const shiftLbl = e.shift === 'AM' ? 'Morning' : (e.shift === 'PM' ? 'Evening' : (e.shift || ''));
-    const dtLbl = (typeof fmtShort === 'function') ? fmtShort(e.date) : e.date;
+    const shiftLbl = e.shift === "AM" ? "Morning" : (e.shift === "PM" ? "Evening" : (e.shift || ""));
+    const dtLbl = (typeof fmtShort === "function") ? fmtShort(e.date) : e.date;
     const parts = [];
-    if(b > 0) parts.push(`Buf ${+b.toFixed(2)}L`);
-    if(cw > 0) parts.push(`Cow ${+cw.toFixed(2)}L`);
-    if(ex > 0) parts.push(`Extra ₹${Math.round(ex)}`);
+    if(b > 0) parts.push("Buf " + (+b.toFixed(2)) + "L");
+    if(cw > 0) parts.push("Cow " + (+cw.toFixed(2)) + "L");
+    if(ex > 0) parts.push("Extra ₹" + Math.round(ex));
     if(parts.length){
-      entryLines.push(`• ${dtLbl} (${shiftLbl}): ${parts.join(', ')} = ₹${Math.round(rowAmt)}`);
+      entryLines.push("• " + dtLbl + " (" + shiftLbl + "): " + parts.join(", ") + " = ₹" + Math.round(rowAmt));
     }
   });
 
-  const paidAmt = (payments || [])
+  const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
     .filter(p => p.custId === custId && p.date && p.date.startsWith(ym))
     .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
 
   const totLiters = +(bufL + cowL).toFixed(2);
   const netDue = Math.round(totAmt - paidAmt);
 
-  // Also save PDF silently in background if Capacitor Filesystem is available
-  try {
-    if(typeof buildBillCanvas === 'function' && typeof canvasToPdfBase64 === 'function'){
-      const canvas = buildBillCanvas(custId, ym);
-      const pdfBase64 = canvasToPdfBase64(canvas);
-      const cap = window.Capacitor;
-      if(cap && cap.Plugins && cap.Plugins.Filesystem){
-        const pdfName = `${(c.name || 'Customer').replace(/\s+/g,'_')}_Bill_${ym}.pdf`;
-        await cap.Plugins.Filesystem.writeFile({
-          path: 'DudhKaHisab/' + pdfName,
-          data: pdfBase64,
-          directory: 'DOCUMENTS',
-          recursive: true
-        });
-      }
+  return [
+    "*" + dName + " — MILK BILL*",
+    "------------------------",
+    "Customer: *" + c.name + "*" + (c.card ? " (" + c.card + ")" : ""),
+    "Month: *" + periodLbl + "*",
+    "------------------------",
+    ...(entryLines.length <= 45 ? entryLines : ["Total Entries: " + custEntries.length + " shifts"]),
+    "------------------------",
+    bufL > 0 ? "Buffalo Total: *" + (+bufL.toFixed(2)) + " L* (₹" + bRate + "/L)" : null,
+    cowL > 0 ? "Cow Total: *" + (+cowL.toFixed(2)) + " L* (₹" + cRate + "/L)" : null,
+    "Total Milk: *" + totLiters + " L*",
+    "Total Bill Amount: *₹" + Math.round(totAmt) + "*",
+    paidAmt > 0 ? "Paid Amount: ₹" + Math.round(paidAmt) : null,
+    "*Net Balance Due: ₹" + netDue + "*",
+    "------------------------",
+    "Thank you! - " + dName
+  ].filter(Boolean).join("\n");
+}
+
+function getDirectWhatsAppUrl(custId, periodYM){
+  const c = custById(custId);
+  const waNum = normalizeWaPhone(c && c.phone);
+  if(!waNum) return "";
+  const encodedText = encodeURIComponent(buildCustomerBillText(custId, periodYM));
+  const isAndroid = /Android/i.test(navigator.userAgent || "") || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  return isAndroid
+    ? ("https://api.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText)
+    : ("https://web.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText);
+}
+
+function openDirectWhatsAppChat(custId, periodYM){
+  const c = custById(custId);
+  const waNum = normalizeWaPhone(c && c.phone);
+  if(!waNum){
+    toast("Is customer ka mobile number save nahi hai","fa-circle-info");
+    return;
+  }
+
+  const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "Dudh ka Hisab";
+  const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
+
+  let bufL = 0, cowL = 0, totAmt = 0;
+  const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
+    .filter(e => e.custId === custId && e.date && e.date.startsWith(ym) && !e.isHoliday)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
+
+  const bRate = parseFloat(c.buffaloRate || (dairyInfo && dairyInfo.buffaloRate) || 0);
+  const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
+
+  const entryLines = [];
+  custEntries.forEach(e => {
+    const b = parseFloat(e.buffalo || 0);
+    const cw = parseFloat(e.cow || 0);
+    const ex = parseFloat(e.extra || 0);
+    const rowAmt = (b * bRate) + (cw * cRate) + ex;
+    bufL += b;
+    cowL += cw;
+    totAmt += rowAmt;
+
+    const shiftLbl = e.shift === "AM" ? "Morning" : (e.shift === "PM" ? "Evening" : (e.shift || ""));
+    const dtLbl = (typeof fmtShort === "function") ? fmtShort(e.date) : e.date;
+    const parts = [];
+    if(b > 0) parts.push("Buf " + (+b.toFixed(2)) + "L");
+    if(cw > 0) parts.push("Cow " + (+cw.toFixed(2)) + "L");
+    if(ex > 0) parts.push("Extra ₹" + Math.round(ex));
+    if(parts.length){
+      entryLines.push("• " + dtLbl + " (" + shiftLbl + "): " + parts.join(", ") + " = ₹" + Math.round(rowAmt));
     }
-  } catch(err){}
+  });
+
+  const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
+    .filter(p => p.custId === custId && p.date && p.date.startsWith(ym))
+    .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+
+  const totLiters = +(bufL + cowL).toFixed(2);
+  const netDue = Math.round(totAmt - paidAmt);
 
   const billTextLines = [
-    `*${dName} — MILK BILL*`,
-    `------------------------`,
-    `Customer: *${c.name}*${c.card ? ` (${c.card})` : ''}`,
-    `Month: *${periodLbl}*`,
-    `------------------------`,
-    ...(entryLines.length <= 45 ? entryLines : [`Total Entries: ${custEntries.length} shifts`]),
-    `------------------------`,
-    bufL > 0 ? `Buffalo Total: *${+bufL.toFixed(2)} L* (₹${bRate}/L)` : null,
-    cowL > 0 ? `Cow Total: *${+cowL.toFixed(2)} L* (₹${cRate}/L)` : null,
-    `Total Milk: *${totLiters} L*`,
-    `Total Bill Amount: *₹${Math.round(totAmt)}*`,
-    paidAmt > 0 ? `Paid Amount: ₹${Math.round(paidAmt)}` : null,
-    `*Net Balance Due: ₹${netDue}*`,
-    `------------------------`,
-    `Thank you! - ${dName}`
-  ].filter(Boolean).join('\n');
+    "*" + dName + " — MILK BILL*",
+    "------------------------",
+    "Customer: *" + c.name + "*" + (c.card ? " (" + c.card + ")" : ""),
+    "Month: *" + periodLbl + "*",
+    "------------------------",
+    ...(entryLines.length <= 45 ? entryLines : ["Total Entries: " + custEntries.length + " shifts"]),
+    "------------------------",
+    bufL > 0 ? "Buffalo Total: *" + (+bufL.toFixed(2)) + " L* (₹" + bRate + "/L)" : null,
+    cowL > 0 ? "Cow Total: *" + (+cowL.toFixed(2)) + " L* (₹" + cRate + "/L)" : null,
+    "Total Milk: *" + totLiters + " L*",
+    "Total Bill Amount: *₹" + Math.round(totAmt) + "*",
+    paidAmt > 0 ? "Paid Amount: ₹" + Math.round(paidAmt) : null,
+    "*Net Balance Due: ₹" + netDue + "*",
+    "------------------------",
+    "Thank you! - " + dName
+  ].filter(Boolean).join("\n");
 
-  const encodedText = encodeURIComponent(typeof billTextLines !== 'undefined' ? billTextLines : lines);
-  const isAndroid = /Android/i.test(navigator.userAgent || '') || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  const intentUrl = `intent://send?phone=${waNum}&text=${encodedText}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
-  const waSchemeUrl = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
-  const webWaUrl = `https://web.whatsapp.com/send?phone=${waNum}&text=${encodedText}`;
+  const encodedText = encodeURIComponent(billTextLines);
+  const isAndroid = /Android/i.test(navigator.userAgent || "") || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
   if (isAndroid) {
-    try {
-      window.location.assign(intentUrl);
-      setTimeout(() => {
-        if (document.hasFocus()) {
-          window.location.assign(waSchemeUrl);
-        }
-      }, 700);
-    } catch (e) {
-      window.location.assign(waSchemeUrl);
-    }
+    const apiWaUrl = "https://api.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText;
+    window.open(apiWaUrl, "_system");
   } else {
-    const a = document.createElement('a');
-    a.href = webWaUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const webWaUrl = "https://web.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText;
+    window.open(webWaUrl, "_blank", "noopener,noreferrer");
   }
 }
 
@@ -2694,8 +2735,8 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
   const c = custById(custId);
   if(!c) return;
   const waNum = normalizeWaPhone(c.phone);
+  const directUrl = waNum ? getDirectWhatsAppUrl(custId, periodYM) : "";
 
-  // Close billDlg if open so choice modal is never hidden behind top-layer dialog
   const billDlg = document.getElementById('billDlg');
   if(billDlg && billDlg.open) billDlg.close();
 
@@ -2715,7 +2756,7 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
     <div class="bg-white w-full p-5 space-y-3.5">
       <div class="flex items-center justify-between">
         <div>
-          <div class="text-[11px] font-bold text-emerald-600 uppercase">WhatsApp PDF Bill</div>
+          <div class="text-[11px] font-bold text-emerald-600 uppercase">WhatsApp Bill</div>
           <div class="text-[16px] font-extrabold text-slate-800">${c.name}</div>
           <div class="text-[11.5px] text-slate-500">${c.phone ? 'Saved Mobile: ' + c.phone : 'Mobile number save nahi hai'}</div>
         </div>
@@ -2727,10 +2768,10 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
       </button>
 
       ${waNum ? `
-      <button type="button" id="btnTriggerDirectChat" class="w-full py-3 px-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[13px] flex items-center justify-center gap-2 active:scale-95">
+      <a id="btnTriggerDirectChat" href="${directUrl}" target="_blank" rel="noopener noreferrer" onclick="setTimeout(()=>{const m=document.getElementById('waPdfChoiceModal');if(m && m.open)m.close();},150)" class="w-full py-3 px-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[13px] flex items-center justify-center gap-2 active:scale-95 no-underline">
         <i class="fa-brands fa-whatsapp text-base text-emerald-600"></i> Direct Chat Kholein (${c.phone})
-      </button>
-      <p class="text-[11px] text-slate-400 text-center leading-snug">Tip: Pehle <b>Share Bill as PDF File</b> dabayein, ya seedha <b>Direct Chat</b> khol kar PDF attach karein.</p>
+      </a>
+      <p class="text-[11px] text-slate-400 text-center leading-snug">Tip: Pehle <b>Share Bill as PDF File</b> dabayein, ya seedha <b>Direct Chat</b> khol kar bill text bhejein.</p>
       ` : ''}
     </div>
   `;
@@ -2744,33 +2785,35 @@ function showWhatsAppPdfChoiceModal(custId, periodYM){
     const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
     await sendPdfBlobToWhatsApp(pdfBase64, fileName, `${c.name} - Milk Bill (${fmtMonthYear(periodYM)})`, c.phone);
   };
-
-  const chatBtn = document.getElementById('btnTriggerDirectChat');
-  if(chatBtn){
-    chatBtn.onclick = async function(){
-      modal.close();
-      await openDirectWhatsAppChat(custId, periodYM);
-    };
-  }
 }
 
 async function sharePrintableBill(custId, ym){
-  const id = custId || billCustId;
-  if(!id) return;
-  const c = custById(id);
-  const periodYM = ym || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  window._activeBillYM = periodYM;
-  setTimeout(() => updateBillPaidBtnState(periodYM), 0);
+  try {
+    const id = custId || billCustId;
+    if(!id){
+      toast('Pehle customer chunein','fa-circle-info');
+      return;
+    }
+    const c = custById(id);
+    const periodYM = ym || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
+    window._activeBillYM = periodYM;
+    if(typeof updateBillPaidBtnState === 'function'){
+      setTimeout(() => updateBillPaidBtnState(periodYM), 0);
+    }
 
-  if(c && normalizeWaPhone(c.phone)){
-    showWhatsAppPdfChoiceModal(id, periodYM);
-    return;
+    if(c && normalizeWaPhone(c.phone)){
+      showWhatsAppPdfChoiceModal(id, periodYM);
+      return;
+    }
+
+    const canvas = buildBillCanvas(id, periodYM);
+    const pdfBase64 = canvasToPdfBase64(canvas);
+    const fileName = `${(c ? c.name : 'Customer').replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
+    await sendPdfBlobToWhatsApp(pdfBase64, fileName, `${c ? c.name : 'Customer'} - Milk Bill (${fmtMonthYear(periodYM)})`, '');
+  } catch (err) {
+    console.error('Send Bill Error:', err);
+    alert('Send Bill Error: ' + (err && err.message ? err.message : err));
   }
-
-  const canvas = buildBillCanvas(id, periodYM);
-  const pdfBase64 = canvasToPdfBase64(canvas);
-  const fileName = `${(c ? c.name : 'Customer').replace(/\s+/g,'_')}_Bill_${periodYM}.pdf`;
-  await sendPdfBlobToWhatsApp(pdfBase64, fileName, `${c ? c.name : 'Customer'} - Milk Bill (${fmtMonthYear(periodYM)})`, '');
 }
 
 function printCustomerBill(){
@@ -3015,7 +3058,8 @@ function updateMonthSalesCards(){
     setTxt('prevMonthName', monthNames[prevD.getMonth()] + ' ' + prevD.getFullYear());
 
     const calcYM = (ym) => {
-      const mList = (entries || []).filter(e => String(e.date || '').startsWith(ym));
+      const mList = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
+    .filter(e => String(e.date || '').startsWith(ym));
       let buf = 0, cow = 0, milkAmt = 0, otherAmt = 0;
       mList.forEach(e => {
         const b = Number(e.buf || 0);
@@ -3174,7 +3218,8 @@ function saveMilkPurchase(){
 
 function renderPurchases(){
   const curYM = todayISO.slice(0,7);
-  const sales = (entries || []).filter(e => (e.date||'').startsWith(curYM)).reduce((s,e)=>s+Number(e.amount||0),0);
+  const sales = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
+    .filter(e => (e.date||'').startsWith(curYM)).reduce((s,e)=>s+Number(e.amount||0),0);
   const pur = milkPurchases.filter(p => (p.date||'').startsWith(curYM)).reduce((s,p)=>s+Number(p.amount||0),0);
   const profit = sales - pur;
   const box = document.getElementById('plSummaryBox');
@@ -3463,7 +3508,7 @@ function renderEditEntryTable(){
   const tbody = document.getElementById('editEntryTableBody');
   if(!tbody) return;
   (entries || []).forEach((item, i) => { if(!item.id) item.id = Date.now() + i; });
-  const rows = (entries || [])
+  const rows = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
     .filter(e => String(e.cust) === String(editTableCustId) && (e.shift || 'AM') === editTableShift)
     .sort((a,b) => String(b.date).localeCompare(String(a.date)));
 
@@ -3738,44 +3783,51 @@ function selectSuggestedContact(name, phone){
 }
 
 async function pickCustomerFromPhonebook(){
-  const ok = await ensurePhoneContactsLoaded(true);
-  if(!ok) return;
-
+  const box = document.getElementById("contactSuggestBox");
   const cap = window.Capacitor;
   const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
 
-  if(ContactsPlugin && typeof ContactsPlugin.pickContact === 'function'){
-    try {
-      const picked = await ContactsPlugin.pickContact({ projection: { name: true, phones: true } });
-      const ct = picked && picked.contact;
-      if(ct){
-        const nm = (ct.name && (ct.name.display || [ct.name.given, ct.name.family].filter(Boolean).join(' '))) || ct.displayName || '';
-        const ph = (ct.phones && ct.phones[0]) ? clean10DigitPhone(ct.phones[0].number || ct.phones[0].value || '') : '';
-        if(nm) document.getElementById('fName').value = nm.trim();
-        if(ph) document.getElementById('fPhone').value = ph;
-        toast('Contact auto-filled ✓');
-        return;
-      }
-    } catch(e){
-      console.warn('pickContact fallback to dropdown:', e);
+  if(!ContactsPlugin){
+    const existing = (customers || [])
+      .filter(c => c && c.name && clean10DigitPhone(c.phone))
+      .map(c => ({ name: c.name, phone: clean10DigitPhone(c.phone) }));
+    if(box && existing.length){
+      box.innerHTML = existing.slice(0, 15).map(m => {
+        const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+        return '<button type="button" onclick="selectSuggestedContact(\'' + safeName + '\', \'' + m.phone + '\')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">' +
+          '<span class="font-bold text-[12.5px] text-slate-800 truncate">' + m.name + '</span>' +
+          '<span class="text-[11.5px] font-extrabold text-blue-600 shrink-0">' + m.phone + '</span>' +
+        '</button>';
+      }).join("");
+      box.classList.remove("hidden");
+      toast("Saved customers list khuli hai (Phonebook APK par chalega)");
+    } else {
+      toast("Phonebook contacts sirf mobile APK par load honge","fa-address-book");
     }
+    return;
   }
 
-  // Fallback: show loaded contacts directly in dropdown box if native picker isn't supported
-  const box = document.getElementById('contactSuggestBox');
+  toast("Contacts load ho rahe hain...","fa-address-book");
+  const ok = await ensurePhoneContactsLoaded(true);
+  if(!ok) return;
+
   if(box && phoneContactsCache.length){
-    const topList = phoneContactsCache.slice(0, 15);
-    box.innerHTML = topList.map(m => {
-      const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-      return `<button type="button" onclick="selectSuggestedContact('${safeName}', '${m.phone}')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">
-        <span class="font-bold text-[12.5px] text-slate-800 truncate">${m.name}</span>
-        <span class="text-[11.5px] font-extrabold text-blue-600 shrink-0">${m.phone}</span>
-      </button>`;
-    }).join('');
-    box.classList.remove('hidden');
-    toast(`${phoneContactsCache.length} contacts loaded — list me se chunein`);
+    const q = (document.getElementById("fName")?.value || "").trim().toLowerCase();
+    const listToShow = q
+      ? phoneContactsCache.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q)).slice(0, 25)
+      : phoneContactsCache.slice(0, 30);
+
+    box.innerHTML = listToShow.map(m => {
+      const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+      return '<button type="button" onclick="selectSuggestedContact(\'' + safeName + '\', \'' + m.phone + '\')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">' +
+        '<span class="font-bold text-[12.5px] text-slate-800 truncate">' + m.name + '</span>' +
+        '<span class="text-[11.5px] font-extrabold text-blue-600 shrink-0">' + m.phone + '</span>' +
+      '</button>';
+    }).join("");
+    box.classList.remove("hidden");
+    toast(phoneContactsCache.length + " contacts loaded — naam chunein ✓");
   } else {
-    alert('Phonebook me koi mobile number wala contact nahi mila.');
+    alert("Phonebook me koi 10-digit mobile number wala contact nahi mila.");
   }
 }
 
