@@ -949,10 +949,7 @@ async function signInWithGoogle(){
 
     if(socialPlugin){
       await initNativeSocialLogin();
-      const res = await socialPlugin.login({
-        provider: 'google',
-        options: { scopes: ['email', 'profile'] }
-      });
+      const res = await socialPlugin.login({ provider: 'google', options: {} });
       const idToken = (res && res.result && res.result.idToken) || (res && res.idToken);
       if(!idToken){
         throw new Error('Google ID Token nahi mila: ' + JSON.stringify(res || {}));
@@ -2075,133 +2072,55 @@ function triggerSystemPrint(){
   const toolbar = document.getElementById('printToolbar');
   if(toolbar) toolbar.style.display = 'none';
   setTimeout(()=>{
-    window.print();
-    setTimeout(()=>{ if(toolbar) toolbar.style.display = 'flex'; }, 500);
-  }, 120);
+    try {
+      if(window.AndroidPrinter && typeof window.AndroidPrinter.printPage === 'function'){
+        window.AndroidPrinter.printPage();
+      } else {
+        window.print();
+      }
+    } catch(e){
+      alert('Print Error: ' + e.message);
+    }
+    setTimeout(()=>{ if(toolbar) toolbar.style.display = 'flex'; }, 800);
+  }, 150);
 }
 
 async function saveCurrentBillImage(){
   const overlay = document.getElementById('printPreviewOverlay');
   const img = document.getElementById('printBillImg');
   if(!overlay || !img) return;
-  const fileName = overlay.dataset.fileName || 'Milk_Bill.png';
-  try{
-    const res = await fetch(img.src);
-    const blob = await res.blob();
-    const file = new File([blob], fileName, { type: 'image/png' });
-    if(navigator.canShare && navigator.canShare({ files: [file] })){
-      await navigator.share({ files: [file], title: fileName });
+  const fileName = overlay.dataset.fileName || ('Milk_Bill_' + Date.now() + '.png');
+  const base64Data = img.src.split(',')[1];
+
+  try {
+    const cap = window.Capacitor;
+    if(cap && cap.Plugins && cap.Plugins.Filesystem){
+      const saved = await cap.Plugins.Filesystem.writeFile({
+        path: fileName,
+        data: base64Data,
+        directory: 'CACHE',
+        recursive: true
+      });
+      if(cap.Plugins.Share){
+        await cap.Plugins.Share.share({
+          title: fileName,
+          url: saved.uri,
+          dialogTitle: 'Save or Share Milk Bill'
+        });
+      }
+      toast('Bill image ready to Save / Share ✓');
       return;
     }
+
     const a = document.createElement('a');
     a.href = img.src;
     a.download = fileName;
     a.click();
     toast('Bill image save ho gayi ✓');
   } catch(e){
-    const a = document.createElement('a');
-    a.href = img.src;
-    a.download = fileName;
-    a.click();
-    toast('Bill image save ho gayi ✓');
+    alert('Save Image Error: ' + (e && e.message ? e.message : JSON.stringify(e)));
   }
 }
-
-function billText(custId, ym){
-  const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
-  const c = custById(custId);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
-  const dPlace = (dairyInfo && dairyInfo.place) ? ` (${dairyInfo.place})` : '';
-  const head = `🥛 *Dudh ka Hisab — ${dName}${dPlace}*\n*${c.name}* (Card ${c.card})${c.phone?'\nMob: '+c.phone:''}\nPeriod: ${fmtMonthYear(periodYM)}\n\n`;
-  let lines = '';
-  let totMilkStr = '';
-  if(mode==='loose'){
-    const rows = custMonthList(custId, periodYM).sort((a,b)=>a.date.localeCompare(b.date));
-    lines = rows.map(e=>`${fmtShort(e.date)} (${e.shift}): ${e.buf?'Buf '+num(e.buf)+'L ':''}${e.cow?'Cow '+num(e.cow)+'L':''} = ${inr(entryAmount(e))}`).join('\n');
-    const t = totalsFor(rows);
-    totMilkStr = `Total Milk: ${num(t.t)} L\n`;
-  } else {
-    const rows = packetSales.filter(p=>p.cust===custId);
-    lines = rows.map(p=>{const v=variantById(p.variant); return `${v.name} × ${p.qty} = ${inr(packetAmount(p))}`;}).join('\n');
-    totMilkStr = `Total Packets: ${rows.reduce((s,p)=>s+p.qty,0)}\n`;
-  }
-  const hols = customerHolidays.filter(h=>h.cust===custId && h.date.slice(0,7)===periodYM);
-  const holLines = hols.length ? '\nHolidays:\n' + hols.map(h=>`• ${fmtShort(h.date)}: ${h.reason}`).join('\n') : '';
-  return head + (lines||'No entries') + holLines + `\n—\n${totMilkStr}Total Amount: ${inr(custSold(custId, periodYM))}\nPaid: ${inr(payments[custId]||0)}\n*Balance Due: ${inr(custDue(custId, periodYM))}*`;
-}
-
-function shareBillWA(custId, ym){
-  const id = custId || billCustId; if(!id) return;
-  const c = custById(id);
-  const phone = (c && c.phone) ? c.phone.replace(/\D/g,'') : '';
-  const waBase = phone.length===10 ? `https://wa.me/91${phone}?text=` : 'https://wa.me/?text=';
-  window.open(waBase + encodeURIComponent(billText(id, ym)), '_blank');
-}
-
-function renderReports(){
-  applyDairyHeader();
-  updateCloudUI();
-  const prefix = todayISO.slice(0,7);
-  let sold=0, liters=0, packets=0;
-  if(mode==='loose'){ const t = totalsFor(entries.filter(e=>e.date.slice(0,7)===prefix)); sold=t.a; liters=t.t; }
-  else { sold = packetSales.reduce((s,p)=>s+packetAmount(p),0); packets = packetSales.reduce((s,p)=>s+p.qty,0); }
-  const paid = Object.values(payments).reduce((s,v)=>s+v,0);
-  $('repMonth').textContent = inr(sold);
-  $('repMonthL').textContent = mode==='loose' ? num(liters)+' L' : packets+' Packets';
-  $('repPaid').textContent = inr(paid);
-  $('repDue').textContent = inr(Math.max(0, sold-paid));
-  $('reportList').innerHTML = customers.length ? customers.map(c=>{
-    const s = custSold(c.id, prefix), due = custDue(c.id, prefix);
-    return `<div class="flex items-center gap-2.5 py-2.5 text-[12.5px]">
-      <span class="w-8 h-8 rounded-full bg-slate-50 border border-slate-100 font-black text-blue-700 flex items-center justify-center text-[11px] shrink-0">${c.card}</span>
-      <span class="flex-1 min-w-0"><span class="block font-bold truncate">${c.name}</span><span class="block text-[10.5px] text-slate-400">Bill ${inr(s)} · Paid ${inr(payments[c.id]||0)}</span></span>
-      <b class="${due>0?'text-orange-600':'text-green-600'}">${due>0?inr(due)+' due':'✓ Paid'}</b>
-    </div>`;
-  }).join('') : `<p class="py-4 text-center text-[12px] text-slate-400">Abhi koi customer nahi hai.</p>`;
-}
-
-function exportCSV(){
-  let rows = [['Date','Customer','Card','Shift','Buffalo L','Cow L','Extra','Amount']];
-  entries.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
-    const c = custById(e.cust);
-    rows.push([e.date, c?c.name:'', c?c.card:'', e.shift, e.buf||0, e.cow||0, e.extra||0, entryAmount(e).toFixed(2)]);
-  });
-  const csv = rows.map(r=>r.join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download = 'dudh-ka-hisab-report.csv'; a.click();
-  toast('Report CSV download ho gayi','fa-download');
-}
-
-/* ================= INIT ================= */
-(function init(){
-  loadSavedData(); initNativeSocialLogin();
-  applyModeUI();
-  renderDashboard(); renderCustomers(); renderBilling(); renderReports();
-
-  if(fbAuth){
-    fbAuth.onAuthStateChanged(async (user) => {
-      const statusEl = $('loginStatusTxt');
-      if(statusEl) statusEl.classList.add('hidden');
-      if(user){
-        currentUser = user;
-        $('loginOverlay').classList.add('hidden');
-        updateCloudUI();
-        await pullFromFirestoreAndMerge();
-      } else {
-        currentUser = null;
-        updateCloudUI();
-        if(!localStorage.getItem(SKIP_LOGIN_KEY) && (!dairyInfo || !dairyInfo.name)){
-          $('loginOverlay').classList.remove('hidden');
-        } else {
-          checkSetup();
-        }
-      }
-    });
-  } else {
-    checkSetup();
-  }
-})();
 </script>
 <!-- ===== DIALOG: MILK PURCHASE & PROFIT/LOSS ===== -->
 <dialog id="purchaseDlg" class="rounded-3xl p-0 w-[92vw] max-w-md border-0 shadow-2xl">
@@ -2286,12 +2205,20 @@ function updateMonthSalesCards(){
     const calcYM = (ym) => {
       let buf = 0, cow = 0, milkAmt = 0, otherAmt = 0;
       (entries || []).forEach(e => {
-        if((e.date || '').startsWith(ym)){
-          const q = Number(e.qty || 0);
-          const amt = Number(e.amount || 0);
-          if((e.type || '').toLowerCase().includes('cow')) cow += q; else buf += q;
+        const dt = e.date || e.entryDate || '';
+        if(dt.startsWith(ym)){
+          const q = Number(e.qty ?? e.liters ?? e.liter ?? e.milk ?? 0);
+          const r = Number(e.rate ?? 70);
+          const amt = Number(e.amount ?? e.total ?? (q * r));
+          const tp = String(e.type || e.milkType || 'Buffalo').toLowerCase();
+          if(tp.includes('cow') || tp === 'c') cow += q; else buf += q;
           milkAmt += amt;
-          otherAmt += Number(e.extra || 0);
+          otherAmt += Number(e.extra ?? e.other ?? 0);
+        }
+      });
+      (packetSales || []).forEach(ps => {
+        if((ps.date || '').startsWith(ym)){
+          otherAmt += Number(ps.amount ?? ps.total ?? 0);
         }
       });
       return { buf, cow, totalL: buf + cow, milkAmt, otherAmt, totalAmt: milkAmt + otherAmt };
@@ -2319,7 +2246,6 @@ function updateMonthSalesCards(){
     setTxt('prevMonthAvg', '₹' + (p.totalAmt / 30).toFixed(2));
   } catch(e){}
 }
-
 function setBulkEntryDate(val){
   if(!val) return;
   bulkEntryISO = val;
@@ -2494,6 +2420,7 @@ setTimeout(updateMonthSalesCards, 400);
 </script>
 </body>
 </html>
+
 
 
 
