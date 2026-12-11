@@ -1575,7 +1575,7 @@ function renderCustomers(){
           <span class="block text-[11px] text-slate-400 truncate">${c.addr||'No address'}</span>
           ${c.phone?`<span class="block text-[11px] text-slate-500 mt-0.5"><i class="fa-solid fa-phone text-[10px] mr-1 text-slate-400"></i>${c.phone}</span>`:''}
         </span>
-        <button onclick="openAddEntrySheet(${c.id})" class="text-[11.5px] font-bold text-slate-700 shrink-0 mt-0.5">Edit milk entry &rsaquo;</button>
+        <button onclick="openEditHistorySheet(${c.id})" class="text-[11.5px] font-bold text-slate-700 shrink-0 mt-0.5">Edit milk entry &rsaquo;</button>
       </div>
       <div class="grid grid-cols-2 gap-2 mt-3 text-[11.5px] border-t border-slate-100 pt-2.5">
         <div><div class="text-slate-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i> Morning</div><b class="text-[12px] text-slate-800">${amDisp}</b></div>
@@ -2682,7 +2682,7 @@ let editTableCustId = null;
 let editTableShift = 'AM';
 let editingEntryRecordId = null;
 
-window.openAddEntrySheet = window.openEntrySheet = function(custId, defaultShift){
+window.openEditHistorySheet = function(custId, defaultShift){
   editTableCustId = custId;
   editTableShift = defaultShift || 'AM';
   const c = typeof custById === 'function' ? custById(custId) : null;
@@ -2885,6 +2885,7 @@ if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged =
 </script>
 </body>
 </html>
+
 
 
 
