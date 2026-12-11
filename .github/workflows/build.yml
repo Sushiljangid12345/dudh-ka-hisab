@@ -2,7 +2,7 @@
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -29,11 +29,12 @@ jobs:
           rm -rf android
           npx cap add android
           npx cap sync android
-          python3 -c "import os, shutil; from PIL import Image; img=Image.open('icon.png').convert('RGBA'); [os.makedirs(f'android/app/src/main/res/mipmap-{d}', exist_ok=True) or [img.resize((s,s)).save(f'android/app/src/main/res/mipmap-{d}/{n}.png') for n in ('ic_launcher','ic_launcher_round','ic_launcher_foreground')] for d,s in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]]; [os.remove(f'android/app/src/main/res/mipmap-anydpi-v26/{f}') for f in os.listdir('android/app/src/main/res/mipmap-anydpi-v26')]" || true
+          python3 -m pip install pillow || true
+          python3 -c "import os; from PIL import Image; img=Image.open('icon.png').convert('RGBA'); [os.makedirs(f'android/app/src/main/res/mipmap-{d}', exist_ok=True) or [img.resize((s,s)).save(f'android/app/src/main/res/mipmap-{d}/{n}.png') for n in ('ic_launcher','ic_launcher_round','ic_launcher_foreground')] for d,s in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]]; ad='android/app/src/main/res/mipmap-anydpi-v26'; [os.remove(f'{ad}/{f}') for f in os.listdir(ad)] if os.path.exists(ad) else None" || true
           cd android
           chmod +x gradlew
           echo "================ APK SHA1 ================"
-          ./gradlew signingReport | grep -A 5 "Variant: debug" | grep "SHA1:"
+          ./gradlew signingReport | grep -E "Variant: debug|SHA1:" || true
           echo "=========================================="
           ./gradlew assembleDebug
 
@@ -42,5 +43,3 @@ jobs:
         with:
           name: Dudh_ka_Hisab_APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-
