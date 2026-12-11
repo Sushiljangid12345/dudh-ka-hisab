@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
@@ -2605,22 +2605,19 @@ async function openDirectWhatsAppChat(custId, periodYM){
     `Thank you! - ${dName}`
   ].filter(Boolean).join('\n');
 
-  const encodedText = encodeURIComponent(billTextLines);
-  const sysWaUrl = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodedText}`;
+  const encodedText = encodeURIComponent(typeof billTextLines !== 'undefined' ? billTextLines : lines);
+  const intentUrl = `intent://send?phone=${waNum}&text=${encodedText}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
+  const waSchemeUrl = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
 
   try {
-    const opened = window.open(sysWaUrl, '_system');
-    if(!opened){
-      const a = document.createElement('a');
-      a.href = sysWaUrl;
-      a.target = '_system';
-      a.rel = 'noopener noreferrer';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
+    window.location.assign(intentUrl);
+    setTimeout(() => {
+      if(document.hasFocus()){
+        window.location.assign(waSchemeUrl);
+      }
+    }, 700);
   } catch(e){
-    window.location.href = sysWaUrl;
+    window.location.assign(waSchemeUrl);
   }
 }
 
@@ -4098,6 +4095,7 @@ async function resetMobilePinWithVerify(){
 </script>
 </body>
 </html>
+
 
 
 
