@@ -1166,13 +1166,14 @@ function totalsFor(list){
 /* ================= NAVIGATION / MODE ================= */
 function go(screen){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
-  const map = {dashboard: mode==='loose' ? 'scr-dashboard-loose' : 'scr-dashboard-packed', customers:'scr-customers', billing:'scr-billing', reports:'scr-reports'};
+  const map = {dashboard: mode==='loose' ? 'scr-dashboard-loose' : 'scr-dashboard-packed', customers:'scr-customers', addentry:'scr-addentry', billing:'scr-billing', reports:'scr-reports'};
   $(map[screen]||'scr-dashboard-loose').classList.add('on');
   document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on', b.dataset.nav===screen));
   window.scrollTo({top:0, behavior:'smooth'});
   if(screen==='dashboard') renderDashboard();
   if(screen==='customers') renderCustomers();
   if(screen==='billing') renderBilling();
+  if(screen==='addentry' && typeof renderBulkEntryScreen === 'function') renderBulkEntryScreen();
   if(screen==='reports') renderReports();
 }
 function applyModeUI(){
@@ -2883,6 +2884,7 @@ if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged =
 </script>
 </body>
 </html>
+
 
 
 
