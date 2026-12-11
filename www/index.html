@@ -551,7 +551,7 @@
       </div>
       <div class="flex gap-2">
         <button onclick="exportCSV()" class="flex-1 bg-slate-800 text-white font-bold text-[12.5px] py-3 rounded-xl"><i class="fa-solid fa-file-csv mr-1.5"></i> Download CSV</button>
-        <button onclick="window.print()" class="flex-1 border border-slate-200 font-bold text-[12.5px] py-3 rounded-xl text-slate-700 bg-white"><i class="fa-solid fa-print mr-1.5"></i> Print / PDF</button>
+        <button onclick="printMonthlyReport()" class="flex-1 border border-slate-200 font-bold text-[12.5px] py-3 rounded-xl text-slate-700 bg-white"><i class="fa-solid fa-print mr-1.5"></i> Print / PDF</button>
       </div>
     </div>
 
@@ -1588,7 +1588,7 @@ function saveSheetEntry(){
 
 /* ================= DASHBOARD ================= */
 function renderDashboard(){
-  setTimeout(() => { if(typeof updateMonthSalesCards === 'function') updateMonthSalesCards(); }, 20);
+  setTimeout(() => { if(typeof updateMonthSalesCards === 'function') updateMonthSalesCards(); if(typeof updateReportsInsights === 'function') updateReportsInsights(); }, 20);
   const d = new Date(); d.setDate(d.getDate()+dayOffset);
   const iso = d.toISOString().slice(0,10);
   $('todayLbl1').textContent = fmtShort(iso);
@@ -4156,6 +4156,265 @@ async function resetMobilePinWithVerify(){
     setTimeout(enforceLoginPopupIfNeeded, 600);
   }
 })();
+
+// === REPORTS & INSIGHTS (THIS MONTH, RECEIVED, PENDING, CSV & PRINT/PDF) ===
+function getAllEntriesArray(){
+  return Array.isArray(entries) ? entries : Object.values(entries || {}).flat();
+}
+
+function getAllPaymentsArray(){
+  return Array.isArray(payments) ? payments : Object.values(payments || {}).flat();
+}
+
+function getMonthlyReportSummary(ym){
+  const targetYM = ym || (typeof todayISO === 'string' && todayISO ? todayISO.slice(0,7) : new Date().toISOString().slice(0,7));
+  const allEntries = getAllEntriesArray().filter(e => e && typeof e.date === 'string' && e.date.startsWith(targetYM));
+  const allPayments = getAllPaymentsArray().filter(p => {
+    if(!p) return false;
+    const pYm = p.ym || p.month || (typeof p.date === 'string' ? p.date.slice(0,7) : '');
+    return pYm === targetYM;
+  });
+
+  const t = typeof totalsFor === 'function' ? totalsFor(allEntries) : {
+    t: allEntries.reduce((s,e)=>s+(Number(e.buf)||0)+(Number(e.cow)||0),0),
+    a: allEntries.reduce((s,e)=>s+(Number(e.amount)||Number(e.total)||0),0),
+    b: allEntries.reduce((s,e)=>s+(Number(e.buf)||0),0),
+    c: allEntries.reduce((s,e)=>s+(Number(e.cow)||0),0),
+    ex: 0
+  };
+
+  const monthAmount = Number(t.a || 0);
+  const monthLiters = Number(t.t || 0);
+  const received = allPayments.reduce((s,p)=>s+(Number(p.amount)||Number(p.amt)||0),0);
+  const pending = Math.max(0, monthAmount - received);
+
+  const custRows = (Array.isArray(customers) ? customers : []).map(c => {
+    const cEntries = allEntries.filter(e => String(e.cust) === String(c.id));
+    const ct = typeof totalsFor === 'function' ? totalsFor(cEntries) : {
+      t: cEntries.reduce((s,e)=>s+(Number(e.buf)||0)+(Number(e.cow)||0),0),
+      a: cEntries.reduce((s,e)=>s+(Number(e.amount)||Number(e.total)||0),0),
+      b: cEntries.reduce((s,e)=>s+(Number(e.buf)||0),0),
+      c: cEntries.reduce((s,e)=>s+(Number(e.cow)||0),0)
+    };
+    const cPaid = allPayments
+      .filter(p => String(p.cust || p.custId) === String(c.id))
+      .reduce((s,p)=>s+(Number(p.amount)||Number(p.amt)||0),0);
+    const cDue = Math.max(0, Number(ct.a || 0) - cPaid);
+    return {
+      id: c.id,
+      name: c.name || 'Customer',
+      phone: c.phone || '',
+      bufL: Number(ct.b || 0),
+      cowL: Number(ct.c || 0),
+      totalL: Number(ct.t || 0),
+      amount: Number(ct.a || 0),
+      paid: cPaid,
+      due: cDue
+    };
+  }).filter(r => r.totalL > 0 || r.amount > 0 || r.paid > 0);
+
+  return { ym: targetYM, monthAmount, monthLiters, received, pending, custRows };
+}
+
+function updateReportsInsights(){
+  const repMonthEl = document.getElementById('repMonth');
+  const repMonthLEl = document.getElementById('repMonthL');
+  const repPaidEl = document.getElementById('repPaid');
+  const repDueEl = document.getElementById('repDue');
+  if(!repMonthEl && !repPaidEl && !repDueEl) return;
+
+  const summary = getMonthlyReportSummary();
+  const fmtMoney = (v) => typeof inr2 === 'function' ? inr2(v) : '₹' + Math.round(v);
+  const fmtLit = (v) => (typeof num === 'function' ? num(v) : v.toFixed(1)) + ' L';
+
+  if(repMonthEl) repMonthEl.textContent = fmtMoney(summary.monthAmount);
+  if(repMonthLEl) repMonthLEl.textContent = fmtLit(summary.monthLiters);
+  if(repPaidEl) repPaidEl.textContent = fmtMoney(summary.received);
+  if(repDueEl) repDueEl.textContent = fmtMoney(summary.pending);
+}
+
+async function exportCSV(){
+  try {
+    const summary = getMonthlyReportSummary();
+    const headers = ['Customer Name', 'Phone', 'Buffalo (L)', 'Cow (L)', 'Total Milk (L)', 'Total Bill (Rs)', 'Received (Rs)', 'Pending Due (Rs)'];
+    const rows = summary.custRows.map(r => [
+      '"' + String(r.name).replace(/"/g, '""') + '"',
+      '"' + String(r.phone).replace(/"/g, '""') + '"',
+      r.bufL.toFixed(2),
+      r.cowL.toFixed(2),
+      r.totalL.toFixed(2),
+      r.amount.toFixed(2),
+      r.paid.toFixed(2),
+      r.due.toFixed(2)
+    ].join(','));
+
+    rows.push([
+      '"TOTAL (' + summary.ym + ')"',
+      '""',
+      '',
+      '',
+      summary.monthLiters.toFixed(2),
+      summary.monthAmount.toFixed(2),
+      summary.received.toFixed(2),
+      summary.pending.toFixed(2)
+    ].join(','));
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    const fileName = 'Dudh_Ka_Hisab_Report_' + summary.ym + '.csv';
+
+    // Native Capacitor APK Share/Save
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+      const { Filesystem, Share } = window.Capacitor.Plugins || {};
+      if (Filesystem && Share) {
+        const base64Data = btoa(unescape(encodeURIComponent(csvContent)));
+        const saved = await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: 'CACHE'
+        });
+        await Share.share({
+          title: 'Monthly Milk Report (' + summary.ym + ')',
+          url: saved.uri,
+          dialogTitle: 'Save or Share CSV Report'
+        });
+        return;
+      }
+    }
+
+    // Browser / Web fallback
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (typeof toast === 'function') toast('CSV Report Downloaded', 'fa-file-csv');
+  } catch (err) {
+    console.error('CSV Export Error:', err);
+    alert('CSV Error: ' + (err && err.message ? err.message : err));
+  }
+}
+
+function printMonthlyReport(){
+  try {
+    const summary = getMonthlyReportSummary();
+    const rowH = 38;
+    const height = Math.max(520, 310 + (summary.custRows.length + 2) * rowH);
+    const width = 760;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    // Header
+    ctx.fillStyle = '#1266e8';
+    ctx.fillRect(0, 0, width, 110);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('Dudh ka Hisab - Monthly Report', 32, 50);
+    ctx.font = '16px sans-serif';
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText('Month: ' + summary.ym + '   |   Generated: ' + new Date().toLocaleDateString('en-IN'), 32, 82);
+
+    // Summary Boxes
+    const boxes = [
+      { label: 'THIS MONTH', val: 'Rs ' + Math.round(summary.monthAmount) + ' (' + summary.monthLiters.toFixed(1) + ' L)', bg: '#eff6ff', fg: '#1d4ed8' },
+      { label: 'RECEIVED', val: 'Rs ' + Math.round(summary.received), bg: '#f0fdf4', fg: '#15803d' },
+      { label: 'PENDING', val: 'Rs ' + Math.round(summary.pending), bg: '#fff7ed', fg: '#c2410c' }
+    ];
+    boxes.forEach((b, i) => {
+      const bx = 32 + i * 238;
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(bx, 130, 222, 74);
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(b.label, bx + 14, 154);
+      ctx.fillStyle = b.fg;
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(b.val, bx + 14, 184);
+    });
+
+    // Table Header
+    let y = 236;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(32, y, width - 64, 36);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('Customer', 44, y + 23);
+    ctx.fillText('Milk (L)', 320, y + 23);
+    ctx.fillText('Bill (Rs)', 430, y + 23);
+    ctx.fillText('Paid (Rs)', 535, y + 23);
+    ctx.fillText('Due (Rs)', 640, y + 23);
+
+    y += 36;
+    summary.custRows.forEach((r, idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#f8fafc' : '#ffffff';
+      ctx.fillRect(32, y, width - 64, rowH);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '14px sans-serif';
+      ctx.fillText(String(r.name).slice(0, 26), 44, y + 24);
+      ctx.fillText(r.totalL.toFixed(1), 320, y + 24);
+      ctx.fillText(Math.round(r.amount).toString(), 430, y + 24);
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(Math.round(r.paid).toString(), 535, y + 24);
+      ctx.fillStyle = r.due > 0 ? '#c2410c' : '#64748b';
+      ctx.fillText(Math.round(r.due).toString(), 640, y + 24);
+      y += rowH;
+    });
+
+    if (summary.custRows.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '15px sans-serif';
+      ctx.fillText('Is mahine ki koi milk entry nahi mili.', 44, y + 28);
+    }
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const fileName = 'Monthly_Report_' + summary.ym + '.png';
+
+    let overlay = document.getElementById('printPreviewOverlay');
+    if(!overlay){
+      overlay = document.createElement('div');
+      overlay.id = 'printPreviewOverlay';
+      overlay.className = 'fixed inset-0 z-[1400] bg-slate-100 flex flex-col';
+      document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+      <div id="printToolbar" class="bg-slate-900 text-white px-3 py-3 flex items-center justify-between gap-2 shadow-lg shrink-0">
+        <button onclick="closePrintPreview()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-left"></i> Back
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="saveCurrentBillImage()" class="bg-emerald-600 text-white font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-download"></i> Save Image
+          </button>
+          <button onclick="triggerSystemPrint()" class="bg-[#1266e8] text-white font-bold text-[12px] px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-print"></i> Print / PDF
+          </button>
+        </div>
+      </div>
+      <div id="printCanvasWrap" class="flex-1 overflow-y-auto p-3 flex justify-center items-start">
+        <img id="printBillImg" src="${dataUrl}" alt="Monthly Report" class="w-full max-w-[520px] rounded-xl shadow-md bg-white"/>
+      </div>
+    `;
+
+    overlay.dataset.fileName = fileName;
+    overlay.classList.remove('hidden');
+  } catch (err) {
+    console.error('Print Monthly Report Error:', err);
+    alert('Report Print Error: ' + (err && err.message ? err.message : err));
+  }
+}
+
+setTimeout(() => { if(typeof updateReportsInsights === 'function') updateReportsInsights(); }, 300);
+
 </script>
 </body>
 </html>
