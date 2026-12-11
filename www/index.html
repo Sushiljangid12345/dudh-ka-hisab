@@ -2491,8 +2491,102 @@ window.persist = function(){
   updateMonthSalesCards();
 };
 </script>
+<!-- ===== DIALOG: EXIT APP CONFIRMATION ===== -->
+<dialog id="exitConfirmDlg" class="rounded-3xl p-0 w-[86vw] max-w-sm border-0 shadow-2xl">
+  <div class="p-5 text-center space-y-4">
+    <div class="w-12 h-12 mx-auto rounded-2xl bg-red-50 text-red-500 flex items-center justify-center text-xl">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </div>
+    <div class="space-y-1">
+      <h3 class="font-extrabold text-[17px] text-slate-800">Exit App?</h3>
+      <p class="text-[13.5px] text-slate-500 font-medium">Are you sure you want to exit?</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2.5 pt-1">
+      <button type="button" onclick="closeExitDialog()" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-extrabold text-[13.5px] active:scale-95 transition">No</button>
+      <button type="button" onclick="confirmAppExit()" class="py-2.5 rounded-xl bg-red-600 text-white font-extrabold text-[13.5px] shadow-md shadow-red-600/25 active:scale-95 transition">Yes</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+function showExitDialog(){
+  const dlg = document.getElementById('exitConfirmDlg');
+  if(dlg && !dlg.open) dlg.showModal();
+}
+
+function closeExitDialog(){
+  const dlg = document.getElementById('exitConfirmDlg');
+  if(dlg && dlg.open) dlg.close();
+}
+
+function confirmAppExit(){
+  closeExitDialog();
+  try {
+    const cap = window.Capacitor;
+    if(cap && cap.Plugins && cap.Plugins.App && typeof cap.Plugins.App.exitApp === 'function'){
+      cap.Plugins.App.exitApp();
+      return;
+    }
+  } catch(e){}
+  window.close();
+}
+
+function handleAppBackAction(){
+  const exitDlg = document.getElementById('exitConfirmDlg');
+  if(exitDlg && exitDlg.open){
+    exitDlg.close();
+    return;
+  }
+
+  const printOv = document.getElementById('printPreviewOverlay');
+  if(printOv && !printOv.classList.contains('hidden')){
+    printOv.classList.add('hidden');
+    return;
+  }
+
+  const openDialog = document.querySelector('dialog[open]');
+  if(openDialog){
+    openDialog.close();
+    return;
+  }
+  const entrySheet = document.getElementById('entrySheet');
+  if(entrySheet && entrySheet.classList.contains('open') && typeof closeSheet === 'function'){
+    closeSheet();
+    return;
+  }
+
+  const activeNav = document.querySelector('.navbtn.on');
+  const currentTab = activeNav ? activeNav.getAttribute('data-nav') : 'dashboard';
+  if(currentTab && currentTab !== 'dashboard' && typeof go === 'function'){
+    go('dashboard');
+    return;
+  }
+
+  showExitDialog();
+}
+
+(function initBackButtonHandler(){
+  try {
+    const cap = window.Capacitor;
+    if(cap && cap.Plugins && cap.Plugins.App && typeof cap.Plugins.App.addListener === 'function'){
+      cap.Plugins.App.addListener('backButton', function(){
+        handleAppBackAction();
+      });
+    }
+  } catch(e){}
+
+  try {
+    history.pushState({ dkhGuard: true }, '');
+    window.addEventListener('popstate', function(){
+      history.pushState({ dkhGuard: true }, '');
+      handleAppBackAction();
+    });
+  } catch(e){}
+})();
+</script>
 </body>
 </html>
+
 
 
 
