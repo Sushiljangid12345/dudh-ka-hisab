@@ -100,7 +100,7 @@
 <body>
 
   <!-- ===== FIRST-LAUNCH / CHANGE LANGUAGE MODAL ===== -->
-  <div id="langSelectOverlay" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.68); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding:16px;">
+  <div id="langSelectOverlay" style="display:none; position:fixed; inset:0; z-index:2147483647; background:rgba(15,23,42,0.68); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding:16px;">
     <div style="background:#ffffff; width:100%; max-width:360px; border-radius:26px; padding:22px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.35); text-align:center; font-family:inherit;">
       <div style="width:56px; height:56px; margin:0 auto 12px; border-radius:18px; background:#eff6ff; color:#0077f5; display:flex; align-items:center; justify-content:center; font-size:24px;">
         <i class="fa-solid fa-language"></i>
@@ -5188,6 +5188,9 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 
 
 
+
+
+
 <script id="dkhBilingualScript">
 (function initBilingualEngine(){
   const EN_EXACT = {
@@ -5213,6 +5216,9 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
       "Please enter a valid amount.",
     "Bill PDF download ho gayi — WhatsApp me attach karke bhejein ✓":
       "Bill PDF downloaded — attach and send it on WhatsApp ✓",
+    "OK, Lagayein": "OK, Apply Holiday",
+    "Holiday Hatayein": "Remove Holiday",
+    "Holiday Lagayein": "Mark Holiday",
     "Chhutti": "Holiday",
     "Chutti": "Holiday",
     "Aaj Chhutti Hai": "Holiday Today",
@@ -5240,45 +5246,24 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
      "Milk entry already exists for $1 ($2 shift). Applying a holiday will remove that entry — do you want to mark it as a Holiday?"],
     [/OK, Lagayein/g, "OK, Apply Holiday"],
     [/Holiday lagana chahte hain\?/g, "Do you want to apply Holiday?"],
-    [/Holiday lagane par/g, "On applying Holiday"],
     [/pehle se milk entry dali hui hai/g, "milk entry already exists"],
     [/wo entry hat jayegi/g, "that entry will be removed"],
-    [/Is date \(([^)]+)\) ki/g, "For date ($1),"],
     [/par Holiday mark hai! Pehle Holiday hatayein phir milk entry karein\./g,
      "is marked as a Holiday! Please remove the Holiday first before adding a milk entry."],
-    [/Holiday Hatayein/g, "Remove Holiday"],
-    [/Holiday Lagayein/g, "Mark Holiday"],
-    [/Kya aap sachmuch is entry ko delete karna chahte hain\?/g, "Are you sure you want to delete this entry?"],
-    [/Kya aap sachmuch is customer ko delete karna chahte hain\?/g, "Are you sure you want to delete this customer?"],
-    [/Entry Edit Karein/g, "Edit Entry"],
-    [/Shift Chunein/g, "Select Shift"],
-    [/Sabhi Customers/g, "All Customers"],
-    [/Koi customer nahi mila/g, "No customer found"],
-
     [/Direct Chat Kholein/g, "Open Direct Chat"],
-    [/Share Bill as PDF File/g, "Share Bill as PDF File"],
     [/Mobile number save nahi hai/g, "Mobile number not saved"],
     [/Saved Mobile:/g, "Saved Mobile:"],
-    [/Pehle <b>Share Bill as PDF File<\/b> dabayein, ya seedha <b>Direct Chat<\/b> khol kar bill text bhejein\./g,
-     "Tap <b>Share Bill as PDF File</b> first, or open <b>Direct Chat</b> directly to send bill text."],
     [/Kya aap app band karna chahte hain\?/g, "Do you want to exit the app?"],
     [/Kya aap sachmuch/g, "Are you sure you want to"],
     [/permanently delete karna chahte hain\?/g, "permanently delete?"],
     [/data clear karna chahte hain\?/g, "clear all data?"],
-    [/Aaj chhutti \(Holiday\) mark hai/g, "Today is marked as a Holiday"],
-    [/Entry nahi ho sakti/g, "Entry cannot be added"],
     [/se kitna payment mila/g, "How much payment received from"],
     [/Advance jama karne ke liye bhi amount likh sakte hain/g, "You can also enter an amount to record advance credit"],
     [/payment saved!/g, "payment saved!"],
     [/save ho gaya/g, "saved successfully"],
     [/delete ho gaya/g, "deleted successfully"],
     [/update ho gaya/g, "updated successfully"],
-    [/mahine ki koi/g, "month has no"],
-    [/nahi mili\./g, "found."],
-    [/nahi mila\./g, "found."],
-    [/Sahi amount dalein/g, "Please enter a valid amount"],
-    [/kripya/gi, "please"],
-    [/dhanyavad/gi, "thank you"]
+    [/Sahi amount dalein/g, "Please enter a valid amount"]
   ];
 
   function translateToEnglish(str){
@@ -5365,6 +5350,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     window.appLang = lang;
     localStorage.setItem("dkh_lang", lang);
     localStorage.setItem("dkh_lang_chosen", "1");
+    localStorage.setItem("dkh_lang_prompted_v1", "1");
     const ov = document.getElementById("langSelectOverlay");
     if(ov) ov.style.display = "none";
     applyLanguageToDOM(lang);
@@ -5397,14 +5383,6 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     return _origConfirm(finalMsg);
   };
 
-  let debounceTimer = null;
-  obs = new MutationObserver(() => {
-    if(applyingLang || localStorage.getItem("dkh_lang") !== "en") return;
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => applyLanguageToDOM("en"), 180);
-  });
-
-  
   if(typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype && HTMLDialogElement.prototype.showModal){
     const _origShowModal = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = function(){
@@ -5416,6 +5394,13 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     };
   }
 
+  let debounceTimer = null;
+  obs = new MutationObserver(() => {
+    if(applyingLang || localStorage.getItem("dkh_lang") !== "en") return;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => applyLanguageToDOM("en"), 180);
+  });
+
   function bootBilingual(){
     const saved = localStorage.getItem("dkh_lang") || "hi";
     window.appLang = saved;
@@ -5426,8 +5411,12 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
       const lbl = document.getElementById("appLangLbl");
       if(lbl) lbl.textContent = "Current Language: Hinglish (Tap to change)";
     }
-    if(!localStorage.getItem("dkh_lang_chosen")){
-      setTimeout(() => window.openLanguageModal(), 250);
+    if(location.search.includes("resetLang=1")){
+      localStorage.removeItem("dkh_lang_chosen");
+      localStorage.removeItem("dkh_lang_prompted_v1");
+    }
+    if(!localStorage.getItem("dkh_lang_prompted_v1")){
+      setTimeout(() => window.openLanguageModal(), 150);
     }
   }
 
