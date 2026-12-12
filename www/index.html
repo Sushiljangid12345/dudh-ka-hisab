@@ -5185,6 +5185,9 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   </div>
 
 
+
+
+
 <script id="dkhBilingualScript">
 (function initBilingualEngine(){
   const EN_EXACT = {
@@ -5271,10 +5274,12 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   const origTextMap = new WeakMap();
   const origPlaceholderMap = new WeakMap();
   let applyingLang = false;
+  let obs = null;
 
   function applyLanguageToDOM(lang){
     if(applyingLang) return;
     applyingLang = true;
+    if(obs) obs.disconnect();
     try {
       const root = document.body;
       if(!root) return;
@@ -5308,9 +5313,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 
       const lbl = document.getElementById("appLangLbl");
       if(lbl){
-        lbl.textContent = (lang === "en")
+        const nextLbl = (lang === "en")
           ? "Current Language: English (Tap to change)"
           : "Current Language: Hinglish (Tap to change)";
+        if(lbl.textContent !== nextLbl) lbl.textContent = nextLbl;
       }
 
       const btnEn = document.getElementById("btnChooseEnglish");
@@ -5319,6 +5325,9 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
       if(btnHi) btnHi.style.borderColor = (lang !== "en") ? "#0077f5" : "#e2e8f0";
     } finally {
       applyingLang = false;
+      if(obs && document.body && localStorage.getItem("dkh_lang") === "en"){
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
     }
   }
 
@@ -5326,7 +5335,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     const ov = document.getElementById("langSelectOverlay");
     if(!ov) return;
     const cur = localStorage.getItem("dkh_lang") || "hi";
-    applyLanguageToDOM(cur);
+    const btnEn = document.getElementById("btnChooseEnglish");
+    const btnHi = document.getElementById("btnChooseHinglish");
+    if(btnEn) btnEn.style.borderColor = (cur === "en") ? "#0077f5" : "#e2e8f0";
+    if(btnHi) btnHi.style.borderColor = (cur !== "en") ? "#0077f5" : "#e2e8f0";
     ov.style.display = "flex";
   };
 
@@ -5366,17 +5378,23 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     return _origConfirm(finalMsg);
   };
 
-  const obs = new MutationObserver(() => {
-    if(localStorage.getItem("dkh_lang") === "en"){
-      applyLanguageToDOM("en");
-    }
+  let debounceTimer = null;
+  obs = new MutationObserver(() => {
+    if(applyingLang || localStorage.getItem("dkh_lang") !== "en") return;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => applyLanguageToDOM("en"), 180);
   });
 
   function bootBilingual(){
     const saved = localStorage.getItem("dkh_lang") || "hi";
     window.appLang = saved;
-    applyLanguageToDOM(saved);
-    if(document.body) obs.observe(document.body, { childList: true, subtree: true });
+    if(saved === "en"){
+      applyLanguageToDOM("en");
+      if(document.body) obs.observe(document.body, { childList: true, subtree: true });
+    } else {
+      const lbl = document.getElementById("appLangLbl");
+      if(lbl) lbl.textContent = "Current Language: Hinglish (Tap to change)";
+    }
     if(!localStorage.getItem("dkh_lang_chosen")){
       setTimeout(() => window.openLanguageModal(), 250);
     }
