@@ -98,6 +98,38 @@
 </style>
 </head>
 <body>
+
+  <!-- ===== FIRST-LAUNCH / CHANGE LANGUAGE MODAL ===== -->
+  <div id="langSelectOverlay" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.68); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#ffffff; width:100%; max-width:360px; border-radius:26px; padding:22px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.35); text-align:center; font-family:inherit;">
+      <div style="width:56px; height:56px; margin:0 auto 12px; border-radius:18px; background:#eff6ff; color:#0077f5; display:flex; align-items:center; justify-content:center; font-size:24px;">
+        <i class="fa-solid fa-language"></i>
+      </div>
+      <div style="font-weight:800; font-size:18px; color:#1e293b; margin-bottom:4px;">Choose App Language</div>
+      <div style="font-size:12px; color:#64748b; margin-bottom:16px;">Apni pasand ki bhasha chunein · Select your preferred language</div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; text-align:left; margin-bottom:14px;">
+        <button type="button" id="btnChooseEnglish" onclick="selectAppLanguage('en')" style="width:100%; padding:14px; border-radius:16px; border:2px solid #e2e8f0; background:#ffffff; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">
+          <div>
+            <div style="font-weight:800; font-size:14.5px; color:#1e293b;">English</div>
+            <div style="font-size:11px; color:#94a3b8;">Complete app in pure English</div>
+          </div>
+          <span style="width:30px; height:30px; border-radius:999px; background:#eff6ff; color:#0077f5; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800;">EN</span>
+        </button>
+
+        <button type="button" id="btnChooseHinglish" onclick="selectAppLanguage('hi')" style="width:100%; padding:14px; border-radius:16px; border:2px solid #e2e8f0; background:#ffffff; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">
+          <div>
+            <div style="font-weight:800; font-size:14.5px; color:#1e293b;">Hinglish (हिंदी + English)</div>
+            <div style="font-size:11px; color:#94a3b8;">Default familiar Indian dairy format</div>
+          </div>
+          <span style="width:30px; height:30px; border-radius:999px; background:#fffbeb; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800;">HI</span>
+        </button>
+      </div>
+
+      <div style="font-size:11px; color:#94a3b8;">You can change this anytime from <b>More &rarr; Change App Language</b></div>
+    </div>
+  </div>
+
 <div class="phone" id="phone">
 
   <!-- ===== GOOGLE (GMAIL) & MOBILE + PIN LOGIN OVERLAY ===== -->
