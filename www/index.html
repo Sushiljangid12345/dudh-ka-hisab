@@ -5236,6 +5236,25 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   };
 
   const EN_PHRASES = [
+    [/Is date \(([^)]+)\) ki ([^]+?) shift par pehle se milk entry dali hui hai\. Holiday lagane par wo entry hat jayegi — kya aap Holiday lagana chahte hain\?/g,
+     "Milk entry already exists for $1 ($2 shift). Applying a holiday will remove that entry — do you want to mark it as a Holiday?"],
+    [/OK, Lagayein/g, "OK, Apply Holiday"],
+    [/Holiday lagana chahte hain\?/g, "Do you want to apply Holiday?"],
+    [/Holiday lagane par/g, "On applying Holiday"],
+    [/pehle se milk entry dali hui hai/g, "milk entry already exists"],
+    [/wo entry hat jayegi/g, "that entry will be removed"],
+    [/Is date \(([^)]+)\) ki/g, "For date ($1),"],
+    [/par Holiday mark hai! Pehle Holiday hatayein phir milk entry karein\./g,
+     "is marked as a Holiday! Please remove the Holiday first before adding a milk entry."],
+    [/Holiday Hatayein/g, "Remove Holiday"],
+    [/Holiday Lagayein/g, "Mark Holiday"],
+    [/Kya aap sachmuch is entry ko delete karna chahte hain\?/g, "Are you sure you want to delete this entry?"],
+    [/Kya aap sachmuch is customer ko delete karna chahte hain\?/g, "Are you sure you want to delete this customer?"],
+    [/Entry Edit Karein/g, "Edit Entry"],
+    [/Shift Chunein/g, "Select Shift"],
+    [/Sabhi Customers/g, "All Customers"],
+    [/Koi customer nahi mila/g, "No customer found"],
+
     [/Direct Chat Kholein/g, "Open Direct Chat"],
     [/Share Bill as PDF File/g, "Share Bill as PDF File"],
     [/Mobile number save nahi hai/g, "Mobile number not saved"],
@@ -5384,6 +5403,18 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => applyLanguageToDOM("en"), 180);
   });
+
+  
+  if(typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype && HTMLDialogElement.prototype.showModal){
+    const _origShowModal = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function(){
+      const res = _origShowModal.apply(this, arguments);
+      if(localStorage.getItem("dkh_lang") === "en"){
+        applyLanguageToDOM("en");
+      }
+      return res;
+    };
+  }
 
   function bootBilingual(){
     const saved = localStorage.getItem("dkh_lang") || "hi";
