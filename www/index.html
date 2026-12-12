@@ -5184,6 +5184,212 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     </div>
   </div>
 
+
+<script id="dkhBilingualScript">
+(function initBilingualEngine(){
+  const EN_EXACT = {
+    "Aapka data phone aur Google Cloud dono par surakshit rehta hai. Internet band ho tab bhi entry, bill aur report pura kaam karega.":
+      "Your data stays safe on both your phone and Google Cloud. Entries, bills, and reports work smoothly even offline.",
+    "Is mahine ki koi milk entry nahi mili.":
+      "No milk entries found for this month.",
+    "Is filter me koi customer nahi mila.":
+      "No customers found for this filter.",
+    "Direct Chat Kholein":
+      "Open Direct Chat",
+    "Tip: Pehle Share Bill as PDF File dabayein, ya seedha Direct Chat khol kar bill text bhejein.":
+      "Tip: Tap Share Bill as PDF File first, or open Direct Chat directly to send bill text.",
+    "Mobile number save nahi hai":
+      "Mobile number not saved",
+    "Kya aap sachmuch apna account aur sara dairy data permanently delete karna chahte hain?":
+      "Are you sure you want to permanently delete your account and all dairy data?",
+    "Is customer ka mobile number save nahi hai":
+      "Mobile number is not saved for this customer",
+    "Is customer ka valid mobile number save nahi hai.":
+      "A valid mobile number is not saved for this customer.",
+    "Sahi amount dalein.":
+      "Please enter a valid amount.",
+    "Bill PDF download ho gayi — WhatsApp me attach karke bhejein ✓":
+      "Bill PDF downloaded — attach and send it on WhatsApp ✓",
+    "Chhutti": "Holiday",
+    "Chutti": "Holiday",
+    "Aaj Chhutti Hai": "Holiday Today",
+    "Subah": "Morning",
+    "Shaam": "Evening",
+    "Baki": "Due",
+    "Jama": "Paid",
+    "Kul": "Total",
+    "Naya Customer": "New Customer",
+    "Customer Jodein": "Add Customer",
+    "Entry Save Karein": "Save Entry",
+    "Bill Bhejein": "Send Bill",
+    "Payment Jama Karein": "Record Payment",
+    "Haan": "Yes",
+    "Nahi": "No",
+    "Band Karein": "Close",
+    "Radd Karein": "Cancel",
+    "Hataein": "Delete",
+    "Badlein": "Edit",
+    "Khojein...": "Search..."
+  };
+
+  const EN_PHRASES = [
+    [/Direct Chat Kholein/g, "Open Direct Chat"],
+    [/Share Bill as PDF File/g, "Share Bill as PDF File"],
+    [/Mobile number save nahi hai/g, "Mobile number not saved"],
+    [/Saved Mobile:/g, "Saved Mobile:"],
+    [/Pehle <b>Share Bill as PDF File<\/b> dabayein, ya seedha <b>Direct Chat<\/b> khol kar bill text bhejein\./g,
+     "Tap <b>Share Bill as PDF File</b> first, or open <b>Direct Chat</b> directly to send bill text."],
+    [/Kya aap app band karna chahte hain\?/g, "Do you want to exit the app?"],
+    [/Kya aap sachmuch/g, "Are you sure you want to"],
+    [/permanently delete karna chahte hain\?/g, "permanently delete?"],
+    [/data clear karna chahte hain\?/g, "clear all data?"],
+    [/Aaj chhutti \(Holiday\) mark hai/g, "Today is marked as a Holiday"],
+    [/Entry nahi ho sakti/g, "Entry cannot be added"],
+    [/se kitna payment mila/g, "How much payment received from"],
+    [/Advance jama karne ke liye bhi amount likh sakte hain/g, "You can also enter an amount to record advance credit"],
+    [/payment saved!/g, "payment saved!"],
+    [/save ho gaya/g, "saved successfully"],
+    [/delete ho gaya/g, "deleted successfully"],
+    [/update ho gaya/g, "updated successfully"],
+    [/mahine ki koi/g, "month has no"],
+    [/nahi mili\./g, "found."],
+    [/nahi mila\./g, "found."],
+    [/Sahi amount dalein/g, "Please enter a valid amount"],
+    [/kripya/gi, "please"],
+    [/dhanyavad/gi, "thank you"]
+  ];
+
+  function translateToEnglish(str){
+    if(!str || typeof str !== "string") return str;
+    const trimmed = str.trim();
+    if(EN_EXACT[trimmed]) return str.replace(trimmed, EN_EXACT[trimmed]);
+    let out = str;
+    for(const [rx, rep] of EN_PHRASES) out = out.replace(rx, rep);
+    return out;
+  }
+
+  const origTextMap = new WeakMap();
+  const origPlaceholderMap = new WeakMap();
+  let applyingLang = false;
+
+  function applyLanguageToDOM(lang){
+    if(applyingLang) return;
+    applyingLang = true;
+    try {
+      const root = document.body;
+      if(!root) return;
+
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node){
+          if(!node.parentElement) return NodeFilter.FILTER_REJECT;
+          const tag = node.parentElement.tagName;
+          if(tag === "SCRIPT" || tag === "STYLE") return NodeFilter.FILTER_REJECT;
+          if(node.parentElement.closest("#langSelectOverlay")) return NodeFilter.FILTER_REJECT;
+          if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+
+      let n;
+      while((n = walker.nextNode())){
+        if(!origTextMap.has(n)) origTextMap.set(n, n.nodeValue);
+        const orig = origTextMap.get(n);
+        const target = (lang === "en") ? translateToEnglish(orig) : orig;
+        if(n.nodeValue !== target) n.nodeValue = target;
+      }
+
+      root.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if(el.closest("#langSelectOverlay")) return;
+        if(!origPlaceholderMap.has(el)) origPlaceholderMap.set(el, el.getAttribute("placeholder") || "");
+        const origPh = origPlaceholderMap.get(el);
+        const targetPh = (lang === "en") ? translateToEnglish(origPh) : origPh;
+        if(el.getAttribute("placeholder") !== targetPh) el.setAttribute("placeholder", targetPh);
+      });
+
+      const lbl = document.getElementById("appLangLbl");
+      if(lbl){
+        lbl.textContent = (lang === "en")
+          ? "Current Language: English (Tap to change)"
+          : "Current Language: Hinglish (Tap to change)";
+      }
+
+      const btnEn = document.getElementById("btnChooseEnglish");
+      const btnHi = document.getElementById("btnChooseHinglish");
+      if(btnEn) btnEn.style.borderColor = (lang === "en") ? "#0077f5" : "#e2e8f0";
+      if(btnHi) btnHi.style.borderColor = (lang !== "en") ? "#0077f5" : "#e2e8f0";
+    } finally {
+      applyingLang = false;
+    }
+  }
+
+  window.openLanguageModal = function(){
+    const ov = document.getElementById("langSelectOverlay");
+    if(!ov) return;
+    const cur = localStorage.getItem("dkh_lang") || "hi";
+    applyLanguageToDOM(cur);
+    ov.style.display = "flex";
+  };
+
+  window.selectAppLanguage = function(lang){
+    window.appLang = lang;
+    localStorage.setItem("dkh_lang", lang);
+    localStorage.setItem("dkh_lang_chosen", "1");
+    const ov = document.getElementById("langSelectOverlay");
+    if(ov) ov.style.display = "none";
+    applyLanguageToDOM(lang);
+    if(typeof toast === "function"){
+      toast(lang === "en" ? "Language set to English ✓" : "Language set to Hinglish ✓");
+    }
+  };
+
+  window.toggleAppLang = function(){
+    window.openLanguageModal();
+  };
+
+  if(typeof window.toast === "function"){
+    const _origToast = window.toast;
+    window.toast = function(msg, icon){
+      const finalMsg = (localStorage.getItem("dkh_lang") === "en") ? translateToEnglish(String(msg || "")) : msg;
+      return _origToast(finalMsg, icon);
+    };
+  }
+
+  const _origAlert = window.alert.bind(window);
+  window.alert = function(msg){
+    const finalMsg = (localStorage.getItem("dkh_lang") === "en") ? translateToEnglish(String(msg || "")) : msg;
+    return _origAlert(finalMsg);
+  };
+
+  const _origConfirm = window.confirm.bind(window);
+  window.confirm = function(msg){
+    const finalMsg = (localStorage.getItem("dkh_lang") === "en") ? translateToEnglish(String(msg || "")) : msg;
+    return _origConfirm(finalMsg);
+  };
+
+  const obs = new MutationObserver(() => {
+    if(localStorage.getItem("dkh_lang") === "en"){
+      applyLanguageToDOM("en");
+    }
+  });
+
+  function bootBilingual(){
+    const saved = localStorage.getItem("dkh_lang") || "hi";
+    window.appLang = saved;
+    applyLanguageToDOM(saved);
+    if(document.body) obs.observe(document.body, { childList: true, subtree: true });
+    if(!localStorage.getItem("dkh_lang_chosen")){
+      setTimeout(() => window.openLanguageModal(), 250);
+    }
+  }
+
+  if(document.readyState === "loading"){
+    window.addEventListener("DOMContentLoaded", bootBilingual);
+  } else {
+    bootBilingual();
+  }
+})();
+</script>
+
 </body>
 </html>
 
