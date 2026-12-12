@@ -2597,17 +2597,17 @@ function buildCustomerBillText(custId, periodYM){
 
   let bufL = 0, cowL = 0, totAmt = 0;
   const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
-    .filter(e => e.custId === custId && e.date && e.date.startsWith(ym) && !e.isHoliday)
+    .filter(e => e && String(e.cust || e.custId) === String(custId) && e.date && e.date.startsWith(ym) && !e.isHoliday)
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
 
-  const bRate = parseFloat(c.buffaloRate || (dairyInfo && dairyInfo.buffaloRate) || 0);
+  const bRate = parseFloat(c.bufRate || c.buffaloRate || (dairyInfo && (dairyInfo.bufRate || dairyInfo.buffaloRate)) || 0);
   const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
 
   const entryLines = [];
   custEntries.forEach(e => {
-    const b = parseFloat(e.buffalo || 0);
-    const cw = parseFloat(e.cow || 0);
-    const ex = parseFloat(e.extra || 0);
+    const b = parseFloat(e.buf ?? e.buffalo ?? 0);
+    const cw = parseFloat(e.cow ?? 0);
+    const ex = parseFloat(e.extra ?? e.ex ?? 0);
     const rowAmt = (b * bRate) + (cw * cRate) + ex;
     bufL += b;
     cowL += cw;
@@ -2625,7 +2625,7 @@ function buildCustomerBillText(custId, periodYM){
   });
 
   const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
-    .filter(p => p.custId === custId && p.date && p.date.startsWith(ym))
+    .filter(p => p && String(p.cust || p.custId) === String(custId) && ((p.ym || p.month || (p.date ? p.date.slice(0,7) : '')) === ym))
     .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
 
   const totLiters = +(bufL + cowL).toFixed(2);
@@ -2675,17 +2675,17 @@ function openDirectWhatsAppChat(custId, periodYM){
 
   let bufL = 0, cowL = 0, totAmt = 0;
   const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
-    .filter(e => e.custId === custId && e.date && e.date.startsWith(ym) && !e.isHoliday)
+    .filter(e => e && String(e.cust || e.custId) === String(custId) && e.date && e.date.startsWith(ym) && !e.isHoliday)
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
 
-  const bRate = parseFloat(c.buffaloRate || (dairyInfo && dairyInfo.buffaloRate) || 0);
+  const bRate = parseFloat(c.bufRate || c.buffaloRate || (dairyInfo && (dairyInfo.bufRate || dairyInfo.buffaloRate)) || 0);
   const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
 
   const entryLines = [];
   custEntries.forEach(e => {
-    const b = parseFloat(e.buffalo || 0);
-    const cw = parseFloat(e.cow || 0);
-    const ex = parseFloat(e.extra || 0);
+    const b = parseFloat(e.buf ?? e.buffalo ?? 0);
+    const cw = parseFloat(e.cow ?? 0);
+    const ex = parseFloat(e.extra ?? e.ex ?? 0);
     const rowAmt = (b * bRate) + (cw * cRate) + ex;
     bufL += b;
     cowL += cw;
@@ -2703,7 +2703,7 @@ function openDirectWhatsAppChat(custId, periodYM){
   });
 
   const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
-    .filter(p => p.custId === custId && p.date && p.date.startsWith(ym))
+    .filter(p => p && String(p.cust || p.custId) === String(custId) && ((p.ym || p.month || (p.date ? p.date.slice(0,7) : '')) === ym))
     .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
 
   const totLiters = +(bufL + cowL).toFixed(2);
