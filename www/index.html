@@ -1,9 +1,46 @@
 ﻿<!DOCTYPE html>
 <html lang="hi">
 <head>
+<script>
+window.getActiveVaultKey = function(){
+  try {
+    if(typeof currentUser !== 'undefined' && currentUser && currentUser.uid){
+      return 'milkbook_vault_' + String(currentUser.uid).replace(/[^a-zA-Z0-9_]/g, '_');
+    }
+    const s = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+    if(s && s.uid) return 'milkbook_vault_' + String(s.uid).replace(/[^a-zA-Z0-9_]/g, '_');
+  } catch(e){}
+  return 'milkbook_data_v1';
+};
+</script>
+<script>
+(function migrateLegacyKeysToMilkBook(){
+  try {
+    const keyMap = [
+      ['milkbook_data_v1', 'milkbook_data_v1'],
+      ['milkbook_backup_v1', 'milkbook_backup_v1'],
+      ['milkbook_mobile_session_v1', 'milkbook_mobile_session_v1'],
+      ['milkbook_skip_login', 'milkbook_skip_login']
+    ];
+    keyMap.forEach(([oldK, newK]) => {
+      const oldVal = localStorage.getItem(oldK);
+      if(oldVal && !localStorage.getItem(newK)){
+        localStorage.setItem(newK, oldVal);
+      }
+    });
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(k && k.startsWith('milkbook_vault_')){
+        const nk = k.replace('milkbook_vault_', 'milkbook_vault_');
+        if(!localStorage.getItem(nk)) localStorage.setItem(nk, localStorage.getItem(k));
+      }
+    }
+  } catch(e){}
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Dudh ka Hisab - Dairy App</title>
+<title>MilkBook - Dairy &amp; Milk Ledger</title>
 <script src="tailwind.js"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -133,11 +170,11 @@
 <div class="phone" id="phone">
 
   <!-- ===== GOOGLE (GMAIL) & MOBILE + PIN LOGIN OVERLAY ===== -->
-  <div id="loginOverlay" class="hidden fixed inset-0 z-[1300] bg-[#1266e8] flex items-center justify-center p-4 overflow-y-auto">
+  <div id="loginOverlay" class="hidden fixed inset-0 z-[2500] bg-[#1266e8] flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white w-full max-w-[400px] rounded-3xl p-5 shadow-2xl space-y-4 text-center my-auto">
       <div>
         <div class="w-14 h-14 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2 shadow-sm"><i class="fa-solid fa-glass-water"></i></div>
-        <div class="font-black text-[21px] text-slate-800 tracking-tight">Dudh ka Hisab</div>
+        <div class="font-black text-[21px] text-slate-800 tracking-tight">MilkBook</div>
         <div class="text-[10.5px] font-bold tracking-[0.18em] text-blue-600 mt-0.5">— HAR DIN —</div>
         <p class="text-[12px] text-slate-500 mt-2 leading-relaxed">Mobile Number + PIN ya Gmail se login karein taaki saara hisab cloud par safe rahe.</p>
       </div>
@@ -198,15 +235,15 @@
     <div class="bg-white w-full max-w-[400px] rounded-3xl p-6 shadow-2xl space-y-4">
       <div class="text-center">
         <div class="w-14 h-14 bg-blue-50 text-[#1266e8] rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2.5"><i class="fa-solid fa-glass-water"></i></div>
-        <div class="font-black text-[20px] text-slate-800">Welcome to Dudh ka Hisab</div>
-        <div class="text-[12px] text-slate-400 mt-0.5">Apni Dairy ki details aur default rate bharein</div>
+        <div class="font-black text-[20px] text-slate-800">Welcome to MilkBook</div>
+        <div class="text-[12px] text-slate-400 mt-0.5">Enter your dairy details &amp; default milk rates</div>
       </div>
       <form onsubmit="return saveDairySetup(event)" class="space-y-3">
         <div>
           <label class="text-[11px] font-bold text-slate-400">DAIRY NAME *</label>
           <input id="setupDairyName" required type="text" placeholder="e.g. Kamdhenu Dairy" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[14px] font-semibold">
         </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="text-[11px] font-bold text-slate-400">MOBILE NO *</label>
             <input id="setupDairyPhone" required type="tel" placeholder="9876543210" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
@@ -216,14 +253,21 @@
             <input id="setupDairyPlace" required type="text" placeholder="e.g. Ajmer" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+          <span class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Currency</span>
+          <div class="inline-flex bg-white p-1 rounded-lg border border-slate-200 gap-1">
+            <button type="button" id="btnCurInr" onclick="setWelcomeCurrency('₹')" class="px-3 py-1 rounded-md text-[12px] font-extrabold bg-[#1266e8] text-white transition">₹ INR</button>
+            <button type="button" id="btnCurUsd" onclick="setWelcomeCurrency('$')" class="px-3 py-1 rounded-md text-[12px] font-extrabold text-slate-600 transition">$ USD</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-[11px] font-bold text-slate-400">DEFAULT BUFFALO ₹/L</label>
-            <input id="setupDairyBufRate" required type="number" step="0.5" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+            <label id="lblSetupBufRate" class="text-[11px] font-bold text-slate-400">BUFFALO / WHOLE (₹/L)</label>
+            <input id="setupDairyBufRate" required type="number" step="0.01" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
           </div>
           <div>
-            <label class="text-[11px] font-bold text-slate-400">DEFAULT COW ₹/L</label>
-            <input id="setupDairyCowRate" required type="number" step="0.5" value="70" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
+            <label id="lblSetupCowRate" class="text-[11px] font-bold text-slate-400">COW / REGULAR (₹/L)</label>
+            <input id="setupDairyCowRate" required type="number" step="0.01" value="60" class="w-full mt-1 p-3 border border-slate-200 rounded-xl bg-slate-50 text-[13.5px] font-semibold">
           </div>
         </div>
         <button type="submit" class="w-full bg-[#1266e8] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-600/30 text-[14.5px] mt-1">Save &amp; Start App <i class="fa-solid fa-arrow-right ml-1"></i></button>
@@ -238,7 +282,7 @@
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-[#1266e8] text-lg"><i class="fa-solid fa-glass-water"></i></div>
           <div>
-            <div class="font-black text-[19px] leading-none tracking-tight">Dudh <span class="font-semibold text-blue-100">ka Hisab</span></div>
+            <div class="font-black text-[19px] leading-none tracking-tight">Milk<span class="font-semibold text-blue-100">Book</span></div>
             <div class="text-[10px] tracking-[0.18em] text-blue-200 font-semibold mt-0.5">— DAIRY APP —</div>
           </div>
         </div>
@@ -264,15 +308,15 @@
 <div class="grid grid-cols-3 gap-2">
 <button onclick="openPurchaseModal()" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-2.5 text-center active:scale-95 transition">
   <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base"><i class="fa-solid fa-glass-water"></i></span>
-  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Milk<br/>Purchase/</span>
+  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Milk<br/>Purchase</span>
 </button>
 <button onclick="go('billing')" class="bg-orange-50/60 border border-orange-100 rounded-2xl p-2.5 text-center active:scale-95 transition">
   <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-orange-100 text-orange-500 flex items-center justify-center text-base"><i class="fa-solid fa-clipboard-check"></i></span>
   <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Pending Bill</span>
 </button>
-<button onclick="openDeliveryBoyModal()" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-2.5 text-center active:scale-95 transition">
-  <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base"><i class="fa-solid fa-motorcycle"></i></span>
-  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Manage<br/>Delivery Boy</span>
+<button onclick="openReportsCard()" class="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-2.5 text-center active:scale-95 transition">
+  <span class="w-10 h-10 mx-auto mb-1.5 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-base"><i class="fa-solid fa-file-pdf"></i></span>
+  <span class="block text-[11px] font-extrabold text-slate-800 leading-tight">Reports<br/>&amp; PDF</span>
 </button>
 </div>
 </div>
@@ -285,8 +329,7 @@
 <div id="dayFilterMenu" class="hidden absolute right-0 mt-1.5 w-44 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-40 text-[13px] font-bold text-slate-700">
   <button onclick="selectOverviewDay('today')" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 hover:bg-blue-50 text-blue-600"><i id="rad-today" class="fa-regular fa-circle-dot"></i> Today</button>
   <button onclick="selectOverviewDay('yesterday')" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 hover:bg-blue-50"><i id="rad-yesterday" class="fa-regular fa-circle text-slate-400"></i> Yesterday</button>
-  <button onclick="selectOverviewDay('custom')" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 hover:bg-blue-50"><i id="rad-custom" class="fa-regular fa-circle text-slate-400"></i> Custom Date</button>
-  <input type="date" id="customOverviewDate" onchange="applyCustomOverviewDate(this.value)" class="hidden"/>
+  <button type="button" onclick="openCustomOverviewDateModal()" class="w-full px-3.5 py-2.5 text-left flex items-center gap-2.5 hover:bg-blue-50"><i id="rad-custom" class="fa-regular fa-circle text-slate-400"></i> Custom Date</button>
 </div>
 </div>
       </div>
@@ -345,8 +388,8 @@
       <div><span class="block text-blue-200 text-[10.5px]">Total Milk</span><span id="curMonthMilk" class="font-extrabold text-[13px]">0 L</span></div>
     </div>
     <div class="grid grid-cols-3 gap-2 pt-1 text-[11.5px]">
-      <div><span class="block text-blue-200 text-[10.5px]">Milk Sales</span><span id="curMonthMilkSales" class="font-extrabold text-[13px]">₹0.00</span></div>
-      <div><span class="block text-blue-200 text-[10.5px]">Other</span><span id="curMonthOther" class="font-extrabold text-[13px]">₹0.00</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Received</span><span id="curMonthReceived" class="font-extrabold text-[13px] text-emerald-300">₹0.00</span></div>
+      <div><span class="block text-blue-200 text-[10.5px]">Pending Due</span><span id="curMonthPending" class="font-extrabold text-[13px] text-amber-200">₹0.00</span></div>
       <div><span class="block text-blue-200 text-[10.5px]">Daily Avg.</span><span id="curMonthAvg" class="font-extrabold text-[13px]">₹0.00</span></div>
     </div>
   </div>
@@ -469,10 +512,7 @@
         <div><div class="font-extrabold text-[17px] leading-tight">Manage All Your Customers,<br>Every Milk Entry, Every Day!</div><div class="text-[11px] text-blue-100 mt-1" id="custCountLbl">0 active customers</div></div>
         <span class="text-[22px]" title="Milk can">🥛</span>
       </div>
-      <div class="flex gap-2 mt-3">
-        <div class="flex-1 flex items-center gap-2 bg-white rounded-xl px-3"><i class="fa-solid fa-magnifying-glass text-slate-400 text-sm"></i><input id="custSearch" oninput="renderCustomers()" placeholder="Search by Name, Card No, Mobile" class="w-full py-2.5 text-[12.5px] text-slate-700 border-0" style="box-shadow:none!important"></div>
-        <button onclick="openCustDialog()" class="bg-white text-blue-700 font-extrabold text-[12px] px-3 rounded-xl flex items-center gap-1.5 shadow shrink-0 active:scale-95"><i class="fa-solid fa-user-plus"></i> Add</button>
-      </div>
+      <div class="space-y-2 mt-3"><div class="w-full flex items-center gap-2 bg-white rounded-xl px-3"><i class="fa-solid fa-magnifying-glass text-slate-400 text-sm"></i><input id="custSearch" oninput="renderCustomers()" placeholder="Search by Name, Card No, Mobile" class="w-full py-2.5 text-[12.5px] text-slate-700 border-0" style="box-shadow:none!important"></div><button onclick="openCustDialog()" class="w-full bg-white text-blue-700 font-extrabold text-[13px] py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-2 shadow active:scale-95"><i class="fa-solid fa-user-plus"></i> Add Customer</button></div>
       <div class="grid grid-cols-2 gap-2 mt-2.5 text-[11px]">
         <div class="bg-white/15 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><i class="fa-solid fa-sun text-amber-300"></i> Morning <b id="sumM">B 0L | C 0L</b></div>
         <div class="bg-white/15 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><i class="fa-solid fa-moon text-indigo-200"></i> Evening <b id="sumE">B 0L | C 0L</b></div>
@@ -573,8 +613,13 @@
       <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Change App Language</span><span class="block text-[11.5px] text-slate-400" id="appLangLbl">Choose your preferred language</span></span>
       <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
     </button>
+    <button onclick="openCurrencyUnitModal()" class="w-full flex items-center gap-3 p-3.5 text-left active:bg-slate-50 border-t border-slate-100">
+      <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-coins"></i></span>
+      <span class="flex-1"><span class="block text-[13.5px] font-extrabold text-slate-800">Currency &amp; Quantity Unit</span><span class="block text-[11.5px] text-slate-400" id="currUnitSubLbl">Current: ₹ · Liters (L)</span></span>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+    </button>
   </div>
-    <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
+    <div id="reportsInsightsCard" class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3 transition-all">
       <div><div class="font-extrabold text-[16px]">Reports &amp; Insights</div><div class="text-[11.5px] text-slate-400">Dues &amp; Payments Tracking · History</div></div>
       <div class="grid grid-cols-3 gap-2 text-center">
         <div class="bg-blue-50 rounded-2xl p-3"><div class="text-[9.5px] font-bold text-blue-400">THIS MONTH</div><div class="font-black text-[16px] text-blue-700" id="repMonth">₹0</div><div class="text-[10px] text-slate-400" id="repMonthL">0 L</div></div>
@@ -627,6 +672,11 @@
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="font-extrabold text-[14px] text-blue-700"><i class="fa-solid fa-shield-halved mr-1.5"></i> Secure &amp; Reliable</div>
       <p class="text-[12px] text-slate-500 leading-relaxed">Aapka data phone aur Google Cloud dono par surakshit rehta hai. Internet band ho tab bhi entry, bill aur report pura kaam karega.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="exportJsonBackup()" class="bg-blue-600 text-white font-bold text-[12px] py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm"><i class="fa-solid fa-file-export"></i> Export JSON</button>
+        <button type="button" onclick="triggerJsonRestore()" class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[12px] py-2.5 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-file-import"></i> Restore JSON</button>
+      </div>
+      <input type="file" id="jsonRestoreInput" accept=".json,application/json" class="hidden" onchange="handleJsonRestoreFile(event)">
       <button onclick="resetAllData()" class="w-full border border-red-200 text-red-600 bg-red-50/50 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-rotate-left mr-1.5"></i> Reset / Clear All Data</button>
     </div>
   
@@ -1124,8 +1174,8 @@ try {
 } catch(e) { console.warn('Firebase init:', e); }
 
 /* ================= STATE ================= */
-const STORAGE_KEY = 'dudh_ka_hisab_v3';
-const SKIP_LOGIN_KEY = 'dudh_ka_hisab_skip_login';
+const STORAGE_KEY = 'milkbook_data_v1';
+const SKIP_LOGIN_KEY = 'milkbook_skip_login';
 const todayISO = new Date().toISOString().slice(0,10);
 let mode = 'loose';
 let billFilter = 'all';
@@ -1173,14 +1223,14 @@ function applyStateObject(saved){
 function persistData(){
   const payload = getSerializableState();
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(window.getActiveVaultKey(), JSON.stringify(payload));
   }catch(e){}
   scheduleCloudSave();
 }
 
 function loadSavedData(){
   try{
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(window.getActiveVaultKey());
     if(!raw) return;
     applyStateObject(JSON.parse(raw));
   }catch(e){}
@@ -1258,31 +1308,41 @@ async function signInWithGoogle(){
         const userCred = await fbAuth.signInWithCredential(credential);
         currentUser = userCred.user;
         localStorage.setItem(SKIP_LOGIN_KEY, '1');
+        if(typeof saveData === 'function') saveData();
         const ov = document.getElementById('loginOverlay');
         if(ov) ov.classList.add('hidden');
         if(typeof updateCloudUI === 'function') updateCloudUI();
+        if(typeof pullFromFirestoreAndMerge === 'function'){
+          try { await pullFromFirestoreAndMerge(); } catch(e){ console.warn('Cloud sync warning:', e); }
+        }
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+        if(typeof renderDashboard === 'function') renderDashboard();
+        if(typeof renderCustomers === 'function') renderCustomers();
+        if(typeof renderBilling === 'function') renderBilling();
+        if(typeof renderReports === 'function') renderReports();
         if(typeof checkSetup === 'function') checkSetup();
-        toast('Gmail Login Successful ✓');
+        if(statusEl) statusEl.classList.add('hidden');
+        toast('Gmail Linked & Synced ✓');
         return;
       }
 
-      // Fallback if profile returned without Firebase online token
       if(profile.email){
         currentUser = { uid: profile.id || profile.email, email: profile.email, displayName: profile.name || profile.givenName || 'Dairy Owner' };
         localStorage.setItem(SKIP_LOGIN_KEY, '1');
+        if(typeof saveData === 'function') saveData();
         if(typeof updateCloudUI === 'function') updateCloudUI();
-        const gate = document.getElementById('loginGate');
+        const gate = document.getElementById('loginOverlay');
         if(gate) gate.classList.add('hidden');
+        if(statusEl) statusEl.classList.add('hidden');
         toast('Logged in as ' + profile.email + ' ✓');
         return;
       }
 
-      throw new Error('Google account select nahi hua: ' + JSON.stringify(res || {}));
+      throw new Error('Google account select nahi hua');
     }
 
-    // Desktop browser fallback
     if(!fbAuth){
-      alert('Desktop browser me Google Popup ke liye internet zaroori hai, ya neeche Skip dabayein.');
+      alert('Internet connection check karein ya neeche Skip dabayein.');
       if(statusEl) statusEl.classList.add('hidden');
       return;
     }
@@ -1297,6 +1357,28 @@ async function signInWithGoogle(){
 }
 function skipGoogleLogin(){
   localStorage.setItem(SKIP_LOGIN_KEY, '1');
+    if(typeof window.applyAccountToUI === 'function') window.applyAccountToUI('mob_' + mobile);
+    if(typeof window.loadAccountFromMaster === 'function') window.loadAccountFromMaster(uid);
+    try {
+      const _vk = 'milkbook_vault_' + String(uid || '').replace(/[^a-zA-Z0-9_]/g, '_');
+      const _raw = localStorage.getItem(_vk);
+      if(_raw){
+        const _p = JSON.parse(_raw);
+        dairyInfo = _p.dairyInfo || null;
+        customers = Array.isArray(_p.customers) ? _p.customers : [];
+        entries = Array.isArray(_p.entries) ? _p.entries : [];
+        payments = Array.isArray(_p.payments) ? _p.payments : [];
+      } else {
+        dairyInfo = null; customers = []; entries = []; payments = [];
+        ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+        if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
+      }
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+    } catch(e){} hideSetupIfExistingUser();
   $('loginOverlay').classList.add('hidden');
   checkSetup();
 }
@@ -1305,7 +1387,7 @@ async function signOutGoogle(){
   if(!fbAuth) return;
   if(!confirm('Kya aap Gmail account se logout karna chahte hain?')) return;
   await fbAuth.signOut();
-  currentUser = null;
+  currentUser = null; dairyInfo = null; customers = []; entries = []; payments = []; ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   updateCloudUI();
   toast('Logout ho gaya');
 }
@@ -1364,7 +1446,17 @@ async function pullFromFirestoreAndMerge(){
       });
     }
 
-    const localRaw = localStorage.getItem(STORAGE_KEY);
+        if((!cloudData || (!(cloudData.customers||[]).length && !(cloudData.entries||[]).length)) && currentUser && currentUser.phoneNumber){
+      const rawPh = currentUser.phoneNumber.replace(/\D/g,'').slice(-10);
+      const qPh1 = await fbDb.collection('users').where('phone', 'in', ['+91'+rawPh, rawPh, '91'+rawPh]).limit(5).get().catch(()=>({forEach:()=>{}}));
+      qPh1.forEach(doc => {
+        const d = doc.data() && doc.data().data;
+        if(d && ((d.customers && d.customers.length > 0) || (d.entries && d.entries.length > 0) || (d.dairyInfo && d.dairyInfo.name))){
+          if(!cloudData || (d.updatedAt || 0) >= (cloudData.updatedAt || 0)) cloudData = d;
+        }
+      });
+    }
+    const localRaw = localStorage.getItem(window.getActiveVaultKey());
     const localData = localRaw ? JSON.parse(localRaw) : null;
     const localHasData = localData && ((localData.customers && localData.customers.length>0) || (localData.entries && localData.entries.length>0));
     const cloudHasData = cloudData && ((cloudData.customers && cloudData.customers.length>0) || (cloudData.entries && cloudData.entries.length>0) || (cloudData.dairyInfo && cloudData.dairyInfo.name));
@@ -1373,10 +1465,10 @@ async function pullFromFirestoreAndMerge(){
 
     if(cloudHasData && (!localHasData || (cloudData.updatedAt||0) >= (localData.updatedAt||0))){
       applyStateObject(cloudData);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(getSerializableState()));
+      localStorage.setItem(window.getActiveVaultKey(), JSON.stringify(getSerializableState()));
       const badge = $('cloudSyncBadge');
       if(badge){ badge.textContent = 'Synced ✓'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0'; }
-      toast('Purana cloud data restore ho gaya ✓');
+      toast(localStorage.getItem('dkh_lang')==='en' ? 'Previous cloud data restored \u2713' : 'Purana cloud data restore ho gaya \u2713');
     } else if(localHasData){
       await pushToFirestore(false);
     }
@@ -1399,7 +1491,7 @@ function manualCloudSync(){
 
 function resetAllData(){
   if(!confirm('Kya aap saara data delete karke fresh dairy hisab shuru karna chahte hain?')) return;
-  localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(SKIP_LOGIN_KEY);
+  localStorage.removeItem(window.getActiveVaultKey()); localStorage.removeItem(SKIP_LOGIN_KEY);
   if(currentUser && fbDb){
     fbDb.collection('users').doc(currentUser.uid).delete().catch(()=>{});
   }
@@ -1408,21 +1500,36 @@ function resetAllData(){
 
 /* ================= DAIRY FIRST-TIME SETUP ================= */
 function checkSetup(){
-  if(!dairyInfo || !dairyInfo.name){
+  function hideSetupIfExistingUser(){ try { const raw = localStorage.getItem(window.getActiveVaultKey()); const p = raw ? JSON.parse(raw) : null; const hasSaved = (typeof dairyInfo !== "undefined" && dairyInfo && dairyInfo.name) || (p && p.dairyInfo && p.dairyInfo.name) || (p && Array.isArray(p.customers) && p.customers.length > 0); if(hasSaved){ if(p && p.dairyInfo && p.dairyInfo.name && (!dairyInfo || !dairyInfo.name)) dairyInfo = p.dairyInfo; const so = document.getElementById("setupOverlay"); if(so) so.classList.add("hidden"); if(typeof applyDairyHeader === "function") applyDairyHeader(); return true; } } catch(e){} return false; }
+  if(!hideSetupIfExistingUser() && (!dairyInfo || !dairyInfo.name)){
     $('setupOverlay').classList.remove('hidden');
   } else {
     $('setupOverlay').classList.add('hidden');
     applyDairyHeader();
   }
 }
+function onSetupCurrencyChange(sym){
+  localStorage.setItem('dkh_currency', sym);
+  const bLbl = document.getElementById('setupBufRateLbl');
+  const cLbl = document.getElementById('setupCowRateLbl');
+  const bInp = document.getElementById('setupDairyBufRate');
+  const cInp = document.getElementById('setupDairyCowRate');
+  if(bLbl) bLbl.textContent = 'BUFFALO / WHOLE RATE (' + sym + '/L)';
+  if(cLbl) cLbl.textContent = 'COW / REGULAR RATE (' + sym + '/L)';
+  if(sym === '\u20B9'){ if(bInp && bInp.value == '1.50') bInp.value = '70'; if(cInp && cInp.value == '1.50') cInp.value = '70'; }
+  else { if(bInp && bInp.value == '70') bInp.value = '1.50'; if(cInp && cInp.value == '70') cInp.value = '1.50'; }
+}
 function saveDairySetup(ev){
+  const curEl = document.getElementById('setupDairyCurrency');
+  if(curEl && curEl.value) localStorage.setItem('dkh_currency', curEl.value);
   ev.preventDefault();
   const name = $('setupDairyName').value.trim();
   const phone = $('setupDairyPhone').value.trim();
   const place = $('setupDairyPlace').value.trim();
-  const bufRate = parseFloat($('setupDairyBufRate').value) || 70;
-  const cowRate = parseFloat($('setupDairyCowRate').value) || 70;
+  const bufRate = parseFloat($('setupDairyBufRate').value) || 1.50;
+  const cowRate = parseFloat($('setupDairyCowRate').value) || 1.50;
   if(!name || !phone || !place) return false;
+  if(!dairyInfo || !dairyInfo.name){ customers=[]; entries=[]; payments=[]; }
   dairyInfo = { name, phone, place, bufRate, cowRate };
   persistData();
   $('setupOverlay').classList.add('hidden');
@@ -1435,8 +1542,8 @@ function openEditDairySetup(){
     $('setupDairyName').value = dairyInfo.name || '';
     $('setupDairyPhone').value = dairyInfo.phone || '';
     $('setupDairyPlace').value = dairyInfo.place || '';
-    $('setupDairyBufRate').value = dairyInfo.bufRate || 70;
-    $('setupDairyCowRate').value = dairyInfo.cowRate || 70;
+    $('setupDairyBufRate').value = dairyInfo.bufRate || 1.50;
+    $('setupDairyCowRate').value = dairyInfo.cowRate || 1.50;
   }
   $('setupOverlay').classList.remove('hidden');
 }
@@ -1462,6 +1569,7 @@ const num = (v, d=2) => (Math.round((Number(v)||0)*100)/100).toLocaleString('en-
 const entryAmount = e => { const c = custById(e.cust); if(!c) return e.extra||0; return (e.buf||0)*c.bufRate + (e.cow||0)*c.cowRate + (e.extra||0); };
 const packetAmount = p => { const v = variantById(p.variant); return v ? p.qty*v.price : 0; };
 function toast(msg, icon='fa-circle-check'){
+  if(localStorage.getItem('dkh_lang') === 'en' && typeof window.translateToEnglish === 'function'){ msg = window.translateToEnglish(String(msg)); }
   const t = $('toast'); t.innerHTML = `<i class="fa-solid ${icon} text-green-400"></i> ${msg}`;
   t.style.opacity='1'; t.style.transform='translate(-50%,-4px)';
   clearTimeout(t._h); t._h=setTimeout(()=>{t.style.opacity='0'; t.style.transform='translate(-50%,0)';},2200);
@@ -1484,6 +1592,17 @@ function totalsFor(list){
 }
 
 /* ================= NAVIGATION / MODE ================= */
+function openReportsCard(){
+  go('reports');
+  setTimeout(function(){
+    var el = document.getElementById('reportsInsightsCard');
+    if(el){
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.boxShadow = '0 0 0 3px rgba(16,185,129,0.45)';
+      setTimeout(function(){ el.style.boxShadow = ''; }, 1400);
+    }
+  }, 80);
+}
 function go(screen){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
   const map = {dashboard: mode==='loose' ? 'scr-dashboard-loose' : 'scr-dashboard-packed', customers:'scr-customers', addentry:'scr-addentry', billing:'scr-billing', reports:'scr-reports'};
@@ -1693,7 +1812,7 @@ function renderDashboard(){
   $('todayLbl3').textContent = fmtDate(iso);
   $('todayLbl4').textContent = fmtDate(iso);
   $('pendingDate').textContent = d.toLocaleDateString('en-IN',{day:'numeric', month:'long', year:'numeric'});
-  $('dayLbl').textContent = dayOffset===0 ? 'Today' : dayOffset===-1 ? 'Yesterday' : 'Today';
+  $('dayLbl').textContent = dayOffset===0 ? 'Today' : dayOffset===-1 ? 'Yesterday' : fmtShort(iso);
 
   const list = entriesOn(iso);
   const t = totalsFor(list);
@@ -1847,7 +1966,7 @@ function showHolidayReplaceConfirm(message, onConfirm){
     </div>
     <div class="grid grid-cols-2 gap-2 pt-0.5">
       <button type="button" id="btnCancelHolReplace" class="py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-[12px] active:scale-95">Cancel</button>
-      <button type="button" id="btnConfirmHolReplace" class="py-2 rounded-xl bg-orange-500 text-white font-extrabold text-[12px] shadow active:scale-95">OK, Lagayein</button>
+      <button type="button" id="btnConfirmHolReplace" class="py-2 rounded-xl bg-orange-500 text-white font-extrabold text-[12px] shadow active:scale-95">${localStorage.getItem('dkh_lang')==='en' ? 'Yes, Mark Holiday' : 'OK, Lagayein'}</button>
     </div>
   `;
   box.classList.remove('hidden');
@@ -1878,7 +1997,7 @@ function finalizeCustomerHolidaySave(custId, date, reason, shift, existingEntrie
   renderDashboard();
   renderCustomers();
   renderBilling();
-  toast(existingEntries && existingEntries.length > 0 ? 'Purani entry hatakar Holiday save ho gayi ✓' : 'Holiday save ho gayi!','fa-calendar-xmark');
+  const _isEn = localStorage.getItem('dkh_lang') === 'en'; toast(existingEntries && existingEntries.length > 0 ? (_isEn ? 'Previous entry removed & Holiday saved ✓' : 'Purani entry hatakar Holiday save ho gayi ✓') : (_isEn ? 'Holiday saved!' : 'Holiday save ho gayi!'),'fa-calendar-xmark');
 }
 
 function saveCustomerHoliday(ev){
@@ -1899,7 +2018,7 @@ function saveCustomerHoliday(ev){
   if(existingEntries.length > 0){
     const shName = shift === 'AM' ? 'Morning' : shift === 'PM' ? 'Evening' : 'Morning & Evening';
     showHolidayReplaceConfirm(
-      `Is date (<b>${fmtShort(date)}</b>) ki <b>${shName}</b> shift par pehle se milk entry dali hui hai. Holiday lagane par wo entry hat jayegi — kya aap Holiday lagana chahte hain?`,
+      localStorage.getItem('dkh_lang') === 'en' ? `A milk entry already exists for <b>${shName}</b> shift on <b>${fmtShort(date)}</b>. Marking a holiday will remove that entry — do you want to continue?` : `Is date (<b>${fmtShort(date)}</b>) ki <b>${shName}</b> shift par pehle se milk entry dali hui hai. Holiday lagane par wo entry hat jayegi — kya aap Holiday lagana chahte hain?`,
       () => finalizeCustomerHolidaySave(custId, date, reason, shift, existingEntries)
     );
     return false;
@@ -2343,7 +2462,7 @@ function markBillUnpaid(){
   $('billDue').textContent = inr(custDue(billCustId, periodYM));
   updateBillPaidBtnState(periodYM);
   toast(`${c ? c.name : 'Customer'} ka bill wapas Unpaid ho gaya ↺`);
-  renderBilling(); renderReports(); renderCustomers();
+  renderBilling(); renderReports(); renderCustomers(); if(typeof updateReportsInsights === "function") updateReportsInsights(); if(typeof updateMonthSalesCards === "function") updateMonthSalesCards();
 }
 
 function receivePayment(){
@@ -2357,7 +2476,7 @@ function receivePayment(){
   $('billDue').textContent = inr(custDue(billCustId, periodYM));
   updateBillPaidBtnState(periodYM);
   toast(`${c.name} ka full payment (${inr(due)}) receive ho gaya ✓`);
-  renderBilling(); renderReports(); renderCustomers();
+  renderBilling(); renderReports(); renderCustomers(); if(typeof updateReportsInsights === "function") updateReportsInsights(); if(typeof updateMonthSalesCards === "function") updateMonthSalesCards();
 }
 
 function buildBillCanvas(custId, ym){
@@ -2397,7 +2516,7 @@ function buildBillCanvas(custId, ym){
 
   ctx.fillStyle = '#dbeafe';
   ctx.font = '600 20px Inter, sans-serif';
-  ctx.fillText(dMeta || 'Dudh ka Hisab — Milk Bill Receipt', 36, 90);
+  ctx.fillText(dMeta || 'MilkBook — Milk Bill Receipt', 36, 90);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffffff';
@@ -2624,7 +2743,7 @@ function buildCustomerBillText(custId, periodYM){
   const c = custById(custId);
   if(!c) return "";
   const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "Dudh ka Hisab";
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "MilkBook";
   const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
 
   let bufL = 0, cowL = 0, totAmt = 0;
@@ -2702,7 +2821,7 @@ function openDirectWhatsAppChat(custId, periodYM){
   }
 
   const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "Dudh ka Hisab";
+  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "MilkBook";
   const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
 
   let bufL = 0, cowL = 0, totAmt = 0;
@@ -3755,15 +3874,7 @@ function confirmCalendarBulkEntry(){
 
 // === 4. FORCE CLOUD SYNC ON LOGOUT & AUTO-RESTORE ON RE-LOGIN ===
 const _origSignOutGoogle = window.signOutGoogle;
-window.signOutGoogle = async function(){
-  if(currentUser && fbDb && typeof pushToFirestore === 'function'){
-    toast('Cloud par data save ho raha hai...');
-    try { await pushToFirestore(true); } catch(e){}
-  }
-  if(typeof _origSignOutGoogle === 'function'){
-    await _origSignOutGoogle();
-  }
-};
+window.signOutGoogle = async function(){ if(!confirm("Do you want to log out?")) return; try { if(fbDb && typeof pushToFirestore === "function") pushToFirestore(false); if(typeof fbAuth !== "undefined" && fbAuth && fbAuth.currentUser) await fbAuth.signOut(); } catch(e){} try { localStorage.removeItem("milkbook_mobile_session_v1"); localStorage.removeItem("milkbook_skip_login"); } catch(e){} currentUser = null; if(typeof updateCloudUI === "function") updateCloudUI(); const gate = document.getElementById("loginOverlay"); if(gate) gate.classList.remove("hidden"); toast("Logged out"); };
 
 if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged === 'function'){
   fbAuth.onAuthStateChanged(async function(user){
@@ -3771,7 +3882,7 @@ if(typeof fbAuth !== 'undefined' && fbAuth && typeof fbAuth.onAuthStateChanged =
       currentUser = user;
       if(typeof updateCloudUI === 'function') updateCloudUI();
       try {
-        await pullFromFirestoreAndMerge();
+        await pullFromFirestoreAndMerge(); if(typeof applyDairyHeader === 'function') applyDairyHeader(); if(typeof renderDashboard === 'function') renderDashboard(); if(typeof renderCustomers === 'function') renderCustomers(); if(typeof checkSetup === 'function') checkSetup();
       } catch(e){
         console.warn('Cloud restore error:', e);
       }
@@ -3810,7 +3921,7 @@ async function ensurePhoneContactsLoaded(forcePrompt){
       perm = await ContactsPlugin.requestPermissions();
     }
     if(perm.contacts !== 'granted'){
-      if(forcePrompt) alert('Phone Settings -> Apps -> Dudh ka Hisab -> Permissions me jaakar Contacts permission Allow karein.');
+      if(forcePrompt) alert('Phone Settings -> Apps -> MilkBook -> Permissions me jaakar Contacts permission Allow karein.');
       return false;
     }
 
@@ -4018,108 +4129,166 @@ async function ensureFirebaseAuthForMobile(){
 
 async function signInWithMobilePin(ev){
   if(ev) ev.preventDefault();
+  const isEn = localStorage.getItem('dkh_lang') === 'en';
   const mobRaw = (document.getElementById('loginMobileInp')?.value || '').replace(/\D/g, '');
   const mobile = mobRaw.length > 10 ? mobRaw.slice(-10) : mobRaw;
   const pin = (document.getElementById('loginPinInp')?.value || '').replace(/\D/g, '');
-
   if(mobile.length !== 10){
-    setLoginOverlayStatus('Pehle 10-digit Mobile Number bharein!', true);
+    setLoginOverlayStatus(isEn ? 'Please enter a 10-digit Mobile Number!' : 'Pehle 10-digit Mobile Number bharein!', true);
     return false;
   }
   if(pin.length !== 4){
-    setLoginOverlayStatus('4-digit PIN bharein!', true);
+    setLoginOverlayStatus(isEn ? 'Please enter a 4-digit PIN!' : '4-digit PIN bharein!', true);
     return false;
   }
-
   const btn = document.getElementById('btnMobilePinLogin');
-  setLoginOverlayStatus('Mobile account verify ho raha hai...', false);
+  setLoginOverlayStatus(isEn ? 'Verifying mobile account...' : 'Mobile account verify ho raha hai...', false);
   if(btn) btn.disabled = true;
-
   const uid = 'mobile_91' + mobile;
   const pinHash = hashPinSimple(mobile, pin);
   let vault = {};
   try { vault = JSON.parse(localStorage.getItem(LOCAL_PIN_VAULT_KEY) || '{}'); } catch(e){}
-
-  try {
-    let cloudVerified = false;
-    if(typeof fbDb !== 'undefined' && fbDb){
-      await ensureFirebaseAuthForMobile();
-      const docRef = fbDb.collection('users').doc(uid);
-      const snap = await docRef.get();
-
-      if(snap.exists && snap.data() && snap.data().pinHash){
-        if(snap.data().pinHash !== pinHash){
-          setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
-          if(btn) btn.disabled = false;
-          return false;
-        }
-        cloudVerified = true;
-      } else {
-        await docRef.set({
-          phone: '+91' + mobile,
-          pinHash: pinHash,
-          authType: 'mobile_pin',
-          createdAt: Date.now()
-        }, { merge: true });
-        cloudVerified = true;
-      }
-    }
-
-    if(!cloudVerified && vault[uid] && vault[uid] !== pinHash){
-      setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
-      if(btn) btn.disabled = false;
-      return false;
-    }
-
+  const finishLogin = (msgEn, msgHi) => {
     vault[uid] = pinHash;
     localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
-
-    currentUser = {
-      uid: uid,
-      email: '+91 ' + mobile + ' (Mobile PIN)',
-      phoneNumber: '+91' + mobile,
-      displayName: '+91 ' + mobile,
-      isMobilePin: true
-    };
+    currentUser = { uid: uid, email: '+91 ' + mobile + ' (Mobile PIN)', phoneNumber: '+91' + mobile, displayName: '+91 ' + mobile, isMobilePin: true };
     localStorage.setItem(MOBILE_SESSION_KEY, JSON.stringify({ uid, mobile, pinHash }));
     localStorage.setItem(SKIP_LOGIN_KEY, '1');
-
+    if(typeof window.applyAccountToUI === 'function') window.applyAccountToUI('mob_' + mobile);
+    if(typeof window.loadAccountFromMaster === 'function') window.loadAccountFromMaster(uid);
+    try {
+      const _vk = 'milkbook_vault_' + String(uid || '').replace(/[^a-zA-Z0-9_]/g, '_');
+      const _raw = localStorage.getItem(_vk);
+      if(_raw){
+        const _p = JSON.parse(_raw);
+        dairyInfo = _p.dairyInfo || null;
+        customers = Array.isArray(_p.customers) ? _p.customers : [];
+        entries = Array.isArray(_p.entries) ? _p.entries : [];
+        payments = Array.isArray(_p.payments) ? _p.payments : [];
+      } else {
+        dairyInfo = null; customers = []; entries = []; payments = [];
+        ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+        if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
+      }
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+    } catch(e){}
+    if(typeof checkSetup === 'function') checkSetup();
     setLoginOverlayStatus('', false);
     const ov = document.getElementById('loginOverlay');
     if(ov) ov.classList.add('hidden');
     if(btn) btn.disabled = false;
-
     if(typeof updateCloudUI === 'function') updateCloudUI();
-    if(typeof pullFromFirestoreAndMerge === 'function'){
-      await pullFromFirestoreAndMerge();
-    }
+        try {
+      const raw = localStorage.getItem('milkbook_data_v1');
+      if(raw){
+        const st = JSON.parse(raw);
+        if(st.dairyInfo) dairyInfo = st.dairyInfo;
+        if(Array.isArray(st.customers)) customers = st.customers;
+        if(Array.isArray(st.entries)) entries = st.entries;
+        if(st.payments && typeof st.payments === 'object' && !Array.isArray(st.payments)) payments = st.payments;
+        if(Array.isArray(st.holidays)) holidays = st.holidays;
+        if(Array.isArray(st.bills)) bills = st.bills;
+      }
+    } catch(e){}
+    if(typeof applyDairyHeader === 'function') applyDairyHeader();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
     if(typeof checkSetup === 'function') checkSetup();
-    toast(`Mobile (+91 ${mobile}) se login ho gaya ✓`);
-  } catch(e){
-    console.warn('Mobile PIN login error:', e);
-    // Fallback: if Firestore rule blocks unauthenticated read, still allow local PIN login so button never stalls
-    if(vault[uid] && vault[uid] !== pinHash){
-      setLoginOverlayStatus('Galat PIN hai — sahi 4-digit PIN dalein!', true);
-      if(btn) btn.disabled = false;
-      return false;
-    }
-    vault[uid] = pinHash;
-    localStorage.setItem(LOCAL_PIN_VAULT_KEY, JSON.stringify(vault));
-    currentUser = {
-      uid: uid,
-      email: '+91 ' + mobile + ' (Mobile PIN)',
-      phoneNumber: '+91' + mobile,
-      displayName: '+91 ' + mobile,
-      isMobilePin: true
-    };
-    localStorage.setItem(MOBILE_SESSION_KEY, JSON.stringify({ uid, mobile, pinHash }));
-    localStorage.setItem(SKIP_LOGIN_KEY, '1');
-    setLoginOverlayStatus('', false);
-    document.getElementById('loginOverlay')?.classList.add('hidden');
+    try {
+      const _vk = 'milkbook_vault_' + String(uid || '').replace(/[^a-zA-Z0-9_]/g, '_');
+      const _vRaw = localStorage.getItem(_vk);
+      if(_vRaw){
+        localStorage.setItem('milkbook_data_v1', _vRaw);
+        const _vp = JSON.parse(_vRaw);
+        dairyInfo = _vp.dairyInfo || {};
+        customers = Array.isArray(_vp.customers) ? _vp.customers : [];
+        entries = Array.isArray(_vp.entries) ? _vp.entries : [];
+        payments = (_vp.payments && typeof _vp.payments === 'object' && !Array.isArray(_vp.payments)) ? _vp.payments : {};
+      } else {
+        localStorage.removeItem('milkbook_data_v1');
+        localStorage.removeItem('milkbook_backup_v1');
+        dairyInfo = {}; customers = []; entries = []; payments = [];
+      }
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+    } catch(e){}
+    if(typeof checkSetup === 'function') checkSetup();
+    toast(isEn ? msgEn : msgHi);
+  };
+  if(vault[uid] && vault[uid] === pinHash){
+    finishLogin('Logged in with Mobile (+91 ' + mobile + ') \u2713', 'Mobile (+91 ' + mobile + ') se login ho gaya \u2713');
+    (async () => {
+      try {
+        if(typeof fbDb !== 'undefined' && fbDb){
+          await ensureFirebaseAuthForMobile();
+          if(typeof pullFromFirestoreAndMerge === 'function') await pullFromFirestoreAndMerge();
+    try {
+      if(typeof fbDb !== 'undefined' && fbDb && typeof uid !== 'undefined' && uid){
+        await ensureFirebaseAuthForMobile();
+        const _vk = 'milkbook_vault_' + String(uid).replace(/[^a-zA-Z0-9_]/g, '_');
+        let _cd = null;
+        const _s1 = await fbDb.collection('users').doc(uid).get().catch(()=>null);
+        if(_s1 && _s1.exists && _s1.data() && _s1.data().data) _cd = _s1.data().data;
+        if((!_cd || !(_cd.dairyInfo && _cd.dairyInfo.name)) && typeof mobile !== 'undefined' && mobile){
+          const _q = await fbDb.collection('users').where('phone', 'in', ['+91'+mobile, mobile, '91'+mobile]).limit(5).get().catch(()=>null);
+          if(_q) _q.forEach(doc => { const d = doc.data() && doc.data().data; if(d && (d.dairyInfo || (d.customers && d.customers.length))) _cd = d; });
+        }
+        if(_cd && ((_cd.dairyInfo && _cd.dairyInfo.name) || (_cd.customers && _cd.customers.length > 0))){
+          dairyInfo = _cd.dairyInfo || dairyInfo;
+          customers = Array.isArray(_cd.customers) ? _cd.customers : customers;
+          entries = Array.isArray(_cd.entries) ? _cd.entries : entries;
+          payments = Array.isArray(_cd.payments) ? _cd.payments : payments;
+          localStorage.setItem(_vk, JSON.stringify({ dairyInfo, customers, entries, payments, updatedAt: Date.now() }));
+          document.getElementById('setupOverlay')?.classList.add('hidden');
+          if(typeof applyDairyHeader === 'function') applyDairyHeader();
+          if(typeof renderDashboard === 'function') renderDashboard();
+          if(typeof renderCustomers === 'function') renderCustomers();
+          if(typeof renderBilling === 'function') renderBilling();
+          if(typeof renderReports === 'function') renderReports();
+        }
+      }
+    } catch(e){} if(typeof applyDairyHeader === 'function') applyDairyHeader(); if(typeof renderDashboard === 'function') renderDashboard(); if(typeof renderCustomers === 'function') renderCustomers(); if(typeof checkSetup === 'function') checkSetup();
+        }
+      } catch(e){}
+    })();
+    return false;
+  }
+  if(vault[uid] && vault[uid] !== pinHash){
+    setLoginOverlayStatus(isEn ? 'Incorrect PIN — please enter the right 4-digit PIN!' : 'Galat PIN hai — sahi 4-digit PIN dalein!', true);
     if(btn) btn.disabled = false;
-    if(typeof updateCloudUI === 'function') updateCloudUI();
-    if(typeof checkSetup === 'function') checkSetup();
-    toast(`Mobile (+91 ${mobile}) se login ho gaya ✓ (Cloud sync ke liye Anonymous Auth on karein)`);
+    return false;
+  }
+  try {
+    if(typeof fbDb !== 'undefined' && fbDb){
+      const cloudTask = (async () => {
+        await ensureFirebaseAuthForMobile();
+        const docRef = fbDb.collection('users').doc(uid);
+        const snap = await docRef.get();
+        if(snap.exists && snap.data() && snap.data().pinHash && snap.data().pinHash !== pinHash){
+          return 'WRONG_PIN';
+        }
+        if(!snap.exists || !snap.data() || !snap.data().pinHash){
+          await docRef.set({ phone: '+91' + mobile, pinHash: pinHash, authType: 'mobile_pin', createdAt: Date.now() }, { merge: true });
+        }
+        return 'OK';
+      })();
+      const timeoutTask = new Promise(res => setTimeout(() => res('TIMEOUT'), 3500));
+      const status = await Promise.race([cloudTask, timeoutTask]);
+      if(status === 'WRONG_PIN'){
+        setLoginOverlayStatus(isEn ? 'Incorrect PIN — please enter the right 4-digit PIN!' : 'Galat PIN hai — sahi 4-digit PIN dalein!', true);
+        if(btn) btn.disabled = false;
+        return false;
+      }
+    }
+    finishLogin('Logged in with Mobile (+91 ' + mobile + ') \u2713', 'Mobile (+91 ' + mobile + ') se login ho gaya \u2713');
+    if(typeof pullFromFirestoreAndMerge === 'function'){ pullFromFirestoreAndMerge().catch(()=>{}); }
+  } catch(e){
+    finishLogin('Logged in with Mobile (+91 ' + mobile + ') \u2713', 'Mobile (+91 ' + mobile + ') se login ho gaya \u2713');
   }
   return false;
 }
@@ -4141,28 +4310,39 @@ async function signInWithMobilePin(ev){
         await ensureFirebaseAuthForMobile();
         if(typeof updateCloudUI === 'function') updateCloudUI();
         if(typeof pullFromFirestoreAndMerge === 'function') await pullFromFirestoreAndMerge();
+    try {
+      if(typeof fbDb !== 'undefined' && fbDb && typeof uid !== 'undefined' && uid){
+        await ensureFirebaseAuthForMobile();
+        const _vk = 'milkbook_vault_' + String(uid).replace(/[^a-zA-Z0-9_]/g, '_');
+        let _cd = null;
+        const _s1 = await fbDb.collection('users').doc(uid).get().catch(()=>null);
+        if(_s1 && _s1.exists && _s1.data() && _s1.data().data) _cd = _s1.data().data;
+        if((!_cd || !(_cd.dairyInfo && _cd.dairyInfo.name)) && typeof mobile !== 'undefined' && mobile){
+          const _q = await fbDb.collection('users').where('phone', 'in', ['+91'+mobile, mobile, '91'+mobile]).limit(5).get().catch(()=>null);
+          if(_q) _q.forEach(doc => { const d = doc.data() && doc.data().data; if(d && (d.dairyInfo || (d.customers && d.customers.length))) _cd = d; });
+        }
+        if(_cd && ((_cd.dairyInfo && _cd.dairyInfo.name) || (_cd.customers && _cd.customers.length > 0))){
+          dairyInfo = _cd.dairyInfo || dairyInfo;
+          customers = Array.isArray(_cd.customers) ? _cd.customers : customers;
+          entries = Array.isArray(_cd.entries) ? _cd.entries : entries;
+          payments = Array.isArray(_cd.payments) ? _cd.payments : payments;
+          localStorage.setItem(_vk, JSON.stringify({ dairyInfo, customers, entries, payments, updatedAt: Date.now() }));
+          document.getElementById('setupOverlay')?.classList.add('hidden');
+          if(typeof applyDairyHeader === 'function') applyDairyHeader();
+          if(typeof renderDashboard === 'function') renderDashboard();
+          if(typeof renderCustomers === 'function') renderCustomers();
+          if(typeof renderBilling === 'function') renderBilling();
+          if(typeof renderReports === 'function') renderReports();
+        }
+      }
+    } catch(e){} if(typeof applyDairyHeader === 'function') applyDairyHeader(); if(typeof renderDashboard === 'function') renderDashboard(); if(typeof renderCustomers === 'function') renderCustomers(); if(typeof checkSetup === 'function') checkSetup();
       }, 400);
     }
   } catch(e){}
 })();
 
 const _origSignOutForMobile = window.signOutGoogle;
-window.signOutGoogle = async function(){
-  if(currentUser && currentUser.isMobilePin){
-    if(!confirm('Kya aap Mobile account se logout karna chahte hain?')) return;
-    if(fbDb && typeof pushToFirestore === 'function'){
-      try { await pushToFirestore(false); } catch(e){}
-    }
-    localStorage.removeItem(MOBILE_SESSION_KEY);
-    currentUser = null;
-    if(typeof updateCloudUI === 'function') updateCloudUI();
-    toast('Mobile account se logout ho gaya');
-    return;
-  }
-  if(typeof _origSignOutForMobile === 'function'){
-    await _origSignOutForMobile();
-  }
-};
+window.signOutGoogle = async function(){ if(!confirm("Do you want to log out?")) return; try { if(fbDb && typeof pushToFirestore === "function") pushToFirestore(false); if(typeof fbAuth !== "undefined" && fbAuth && fbAuth.currentUser) await fbAuth.signOut(); } catch(e){} try { localStorage.removeItem("milkbook_mobile_session_v1"); localStorage.removeItem("milkbook_skip_login"); } catch(e){} currentUser = null; if(typeof updateCloudUI === "function") updateCloudUI(); const gate = document.getElementById("loginOverlay"); if(gate) gate.classList.remove("hidden"); toast("Logged out"); };
 
 // === 8. FORGOT / RESET MOBILE 4-DIGIT PIN ===
 function toggleForgotPinBox(){
@@ -4233,7 +4413,7 @@ async function resetMobilePinWithVerify(){
 (function autoOpenLoginPopupOnLaunch(){
   function enforceLoginPopupIfNeeded(){
     try {
-      const hasMobileSession = !!localStorage.getItem('dudh_ka_hisab_mobile_session_v1');
+      const hasMobileSession = !!localStorage.getItem('milkbook_mobile_session_v1');
       const hasLoggedInUser = (typeof currentUser !== 'undefined' && currentUser && currentUser.uid);
       if(!hasMobileSession && !hasLoggedInUser){
         const ov = document.getElementById('loginOverlay');
@@ -4335,7 +4515,7 @@ async function exportCSV(){
     ].join(','));
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const fileName = 'Dudh_Ka_Hisab_Report_' + summary.ym + '.csv';
+    const fileName = 'MilkBook_Report_' + summary.ym + '.csv';
 
     // Native Capacitor APK Share/Save
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
@@ -4393,7 +4573,7 @@ function printMonthlyReport(){
     ctx.fillRect(0, 0, width, 110);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 28px sans-serif';
-    ctx.fillText('Dudh ka Hisab - Monthly Report', 32, 50);
+    ctx.fillText('MilkBook - Monthly Report', 32, 50);
     ctx.font = '16px sans-serif';
     ctx.fillStyle = '#dbeafe';
     ctx.fillText('Month: ' + summary.ym + '   |   Generated: ' + new Date().toLocaleDateString('en-IN'), 32, 82);
@@ -4521,12 +4701,12 @@ function callSupportTeam(){
 }
 
 async function shareAppLink(){
-  const shareText = 'Dudh ka Hisab - Milk Dairy App: Daily milk entry, automated monthly bills & WhatsApp sharing!';
-  const shareUrl = 'https://play.google.com/store/apps/details?id=com.dudhkahisab.app';
+  const shareText = 'MilkBook - Milk Dairy App: Daily milk entry, automated monthly bills & WhatsApp sharing!';
+  const shareUrl = 'https://play.google.com/store/apps/details?id=com.shreeramdairy.dudhkahisab';
   try {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share) {
       await window.Capacitor.Plugins.Share.share({
-        title: 'Dudh ka Hisab - Milk Dairy App',
+        title: 'MilkBook - Milk Dairy App',
         text: shareText,
         url: shareUrl,
         dialogTitle: 'Share App'
@@ -4534,7 +4714,7 @@ async function shareAppLink(){
       return;
     }
     if (navigator.share) {
-      await navigator.share({ title: 'Dudh ka Hisab', text: shareText, url: shareUrl });
+      await navigator.share({ title: 'MilkBook', text: shareText, url: shareUrl });
       return;
     }
     if (navigator.clipboard) {
@@ -4545,7 +4725,7 @@ async function shareAppLink(){
 }
 
 function rateAppOnStore(){
-  window.open('https://play.google.com/store/apps/details?id=com.dudhkahisab.app', '_blank');
+  window.open('https://play.google.com/store/apps/details?id=com.shreeramdairy.dudhkahisab', '_blank');
 }
 
 function confirmDeleteAccount(){
@@ -4747,10 +4927,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   }
   const waNum = digits.length === 10 ? '91' + digits : digits;
   const msg = dueAmt > 0
-    ? `Namaste ${custName}, aapka Dudh ka Hisab me ₹${dueAmt} payment pending hai. Kripya jaldi jama karein. Dhanyavad!`
+    ? `Namaste ${custName}, aapka MilkBook me ₹${dueAmt} payment pending hai. Kripya jaldi jama karein. Dhanyavad!`
     : creditAmt > 0
-    ? `Namaste ${custName}, aapka Dudh ka Hisab me ₹${creditAmt} advance credit jama hai. Dhanyavad!`
-    : `Namaste ${custName}, aapka Dudh ka Hisab bilkul clear (₹0 due) hai. Dhanyavad!`;
+    ? `Namaste ${custName}, aapka MilkBook me ₹${creditAmt} advance credit jama hai. Dhanyavad!`
+    : `Namaste ${custName}, aapka MilkBook bilkul clear (₹0 due) hai. Dhanyavad!`;
 
   const url = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(msg);
   window.open(url, '_blank');
@@ -4773,12 +4953,12 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
         <div class="flex items-start gap-3">
           <span class="w-10 h-10 rounded-xl bg-blue-50 text-[#0077f5] flex items-center justify-center text-[17px] shrink-0 mt-0.5"><i class="fa-solid fa-shield"></i></span>
           <div>
-            <div class="font-extrabold text-[17px] text-slate-800 leading-snug">Dudh ka Hisab - Milk Dairy App</div>
+            <div class="font-extrabold text-[17px] text-slate-800 leading-snug">MilkBook - Milk Dairy App</div>
             <span class="inline-block mt-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#0077f5] font-bold text-[11.5px]">Effective Date: 1 January, 2026</span>
           </div>
         </div>
         <p class="text-[13px] text-slate-600 leading-relaxed">
-          <strong class="text-slate-800">Dudh ka Hisab - Milk Dairy App</strong> ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, store, and safeguard your information when you use our mobile application ("App").
+          <strong class="text-slate-800">MilkBook - Milk Dairy App</strong> ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, store, and safeguard your information when you use our mobile application ("App").
         </p>
         <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1 marker:text-[#0077f5]">
           <li>By using the App, you agree to the collection and use of information in accordance with this Privacy Policy.</li>
@@ -4919,7 +5099,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
         <div class="text-[11.5px] font-extrabold tracking-wider text-[#0077f5] uppercase px-1">6. CHILDREN'S PRIVACY</div>
         <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4">
           <p class="text-[13px] text-slate-600 leading-relaxed">
-            Dudh ka Hisab - Milk Dairy App is a business management tool not intended for children under the age of 13. We do not knowingly collect personal information from children under 13.
+            MilkBook - Milk Dairy App is a business management tool not intended for children under the age of 13. We do not knowingly collect personal information from children under 13.
           </p>
         </div>
       </div>
@@ -4960,7 +5140,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
           </div>
         </div>
         <p class="text-[13px] text-slate-600 leading-relaxed">
-          Welcome to <strong class="text-slate-800">Dudh ka Hisab - Milk Dairy App</strong> ("App", "we", "our", or "us"). The App helps dairy owners and vendors manage customers, daily milk entries, monthly bills, payments, expenses, and subscriptions.
+          Welcome to <strong class="text-slate-800">MilkBook - Milk Dairy App</strong> ("App", "we", "our", or "us"). The App helps dairy owners and vendors manage customers, daily milk entries, monthly bills, payments, expenses, and subscriptions.
         </p>
         <p class="text-[13px] text-slate-600 leading-relaxed">
           By downloading, installing, or using the App, you agree to these Terms and Conditions. If you do not agree, please do not use the App.
@@ -5070,7 +5250,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
           <div class="space-y-1.5">
             <div class="font-bold text-[15px] text-slate-800">Intellectual Property</div>
             <p class="text-[13px] text-slate-600 leading-relaxed">
-              All app design, layout, branding, code, and related materials belong to <strong class="text-slate-800">Dudh ka Hisab - Milk Dairy App</strong>. Do not reproduce or distribute them without written permission.
+              All app design, layout, branding, code, and related materials belong to <strong class="text-slate-800">MilkBook - Milk Dairy App</strong>. Do not reproduce or distribute them without written permission.
             </p>
           </div>
           <div class="pt-3.5 space-y-1.5">
@@ -5097,7 +5277,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
             <i class="fa-solid fa-envelope"></i>
             <span>sushiljangid570@gmail.com</span>
           </a>
-          <div class="text-[12.5px] text-slate-500">App: <strong class="text-slate-800">Dudh ka Hisab - Milk Dairy App</strong></div>
+          <div class="text-[12.5px] text-slate-500">App: <strong class="text-slate-800">MilkBook - Milk Dairy App</strong></div>
         </div>
       </div>
 
@@ -5172,6 +5352,48 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 <script id="dkhBilingualScript">
 (function initBilingualEngine(){
   const EN_EXACT = {
+    "Abhi koi customer add nahi hai.": "No customers added yet.",
+    "Kya aap Mobile account se logout karna chahte hain?": "Do you want to log out from your Mobile account?",
+    "Entry change karne ke baad Regenerate Bill dabayein": "Tap Regenerate Bill after editing entries",
+    "Logout ho gaya": "Logged out",
+    "Google Cloud par data sync ho gaya ✓": "Data synced to Google Cloud ✓",
+    "Purana cloud data restore ho gaya ✓": "Previous cloud data restored ✓",
+    "Dairy details save ho gayi!": "Dairy details saved!",
+    "Packed Milk mode — har variant manage karein": "Packed Milk mode — manage every variant",
+    "Pehle quantity bharein": "Please enter quantity first",
+    "Today ka overview": "Today's overview",
+    "Yesterday ka overview": "Yesterday's overview",
+    "Entry delete ho gayi": "Entry deleted",
+    "Purani entry hatakar Holiday save ho gayi ✓": "Previous entry removed & Holiday saved ✓",
+    "Holiday save ho gayi!": "Holiday saved!",
+    "Holiday hata di gayi": "Holiday removed",
+    "Customer delete ho gaya": "Customer deleted",
+    "Milk Plan me kam se kam ek quantity bharein": "Enter at least one quantity in Milk Plan",
+    "Customer save ho gaya": "Customer saved",
+    "Yeh bill pehle se unpaid hai": "This bill is already unpaid",
+    "Is customer ka koi due nahi hai": "No due balance for this customer",
+    "Pehle customer chunein": "Please select a customer first",
+    "Liters aur Rate bharein": "Please enter Liters and Rate",
+    "Delivery boy ka naam likhein": "Please enter Delivery Boy's name",
+    "Kam se kam 1 date select karein": "Select at least 1 date",
+    "Buffalo ya Cow milk quantity bharein": "Please enter Buffalo or Cow milk quantity",
+    "Cloud par data save ho raha hai...": "Saving data to cloud...",
+    "Saved customers list khuli hai (Phonebook APK par chalega)": "Saved customers list opened (Phonebook works on mobile APK)",
+    "Phonebook contacts sirf mobile APK par load honge": "Phonebook contacts only load on mobile APK",
+    "Contacts load ho rahe hain...": "Loading contacts...",
+    "Mobile account se logout ho gaya": "Logged out from mobile account",
+    "Dairy details save ho gayi!": "Dairy details saved!",
+    "Cloud par data save ho raha hai...": "Saving data to cloud...",
+    "Apni Dairy ki details aur default rate bharein": "Enter your dairy details & default milk rates",
+    "e.g. Kamdhenu Dairy": "e.g. Green Valley Dairy",
+    "e.g. Ajmer": "e.g. Austin, TX",
+    "DEFAULT BUFFALO ₹/L": "BUFFALO / WHOLE RATE ($/L)",
+    "DEFAULT COW ₹/L": "COW / REGULAR RATE ($/L)",
+    "Apni Dairy ka naam likhein (Verify ke liye)": "Enter your Dairy Name to verify",
+    "— HAR DIN —": "— DAILY LEDGER —",
+    "HAR DIN": "DAILY LEDGER",
+    "Mobile Number + PIN ya Gmail se login karein taaki saara hisab cloud par safe rahe.": "Sign in with Mobile Number + PIN or Google to keep your ledger backed up in the cloud.",
+    "MOBILE NO (10 DIGIT)": "MOBILE / PHONE NUMBER",
     "Aapka data phone aur Google Cloud dono par surakshit rehta hai. Internet band ho tab bhi entry, bill aur report pura kaam karega.":
       "Your data stays safe on both your phone and Google Cloud. Entries, bills, and reports work smoothly even offline.",
     "Is mahine ki koi milk entry nahi mili.":
@@ -5220,6 +5442,18 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   };
 
   const EN_PHRASES = [
+    [/Purana cloud data restore ho gaya.*/gi, "Previous cloud data restored \u2713"],
+    [/^(.+) ki Morning \+ Evening dono entry save ho gayi ✓$/g, "$1's Morning + Evening entries saved ✓"],
+    [/^(.+) ki entry save ho gayi$/g, "$1's entry saved"],
+    [/^(.+) payment save ho gaya ✓$/g, "$1 payment saved ✓"],
+    [/^(.+) ka bill generate ho gaya!$/g, "$1 bill generated!"],
+    [/^(.+) ka bill wapas Unpaid ho gaya ↺$/g, "$1's bill marked Unpaid again ↺"],
+    [/^(.+) ka full payment \(([^)]+)\) receive ho gaya ✓$/g, "Full payment ($2) received from $1 ✓"],
+    [/^Number (.+) copied! WhatsApp me PDF bhejein$/g, "Number $1 copied! Send PDF on WhatsApp"],
+    [/^(\d+) dates par milk add ho gaya ✓$/g, "Milk added for $1 dates ✓"],
+    [/^(\d+) contacts loaded — naam chunein ✓$/g, "$1 contacts loaded — select a name ✓"],
+    [/Mobile \(([^)]+)\) se login ho gaya ✓ \(Cloud sync ke liye Anonymous Auth on karein\)/g, "Logged in with Mobile ($1) ✓ (Enable Anonymous Auth for cloud sync)"],
+    [/Mobile \(([^)]+)\) se login ho gaya ✓/g, "Logged in with Mobile ($1) ✓"],
     [/Is date \(([^)]+)\) ki ([^]+?) shift par pehle se milk entry dali hui hai\. Holiday lagane par wo entry hat jayegi — kya aap Holiday lagana chahte hain\?/g,
      "Milk entry already exists for $1 ($2 shift). Applying a holiday will remove that entry — do you want to mark it as a Holiday?"],
     [/OK, Lagayein/g, "OK, Apply Holiday"],
@@ -5244,7 +5478,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     [/Sahi amount dalein/g, "Please enter a valid amount"]
   ];
 
-  function translateToEnglish(str){
+  window.translateToEnglish = function translateToEnglish(str){
     if(!str || typeof str !== "string") return str;
     const trimmed = str.trim();
     if(EN_EXACT[trimmed]) return str.replace(trimmed, EN_EXACT[trimmed]);
@@ -5316,7 +5550,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   window.openLanguageModal = function(){
     const ov = document.getElementById("langSelectOverlay");
     if(!ov) return;
-    const cur = localStorage.getItem("dkh_lang") || "hi";
+    const cur = localStorage.getItem("dkh_lang") || "en";
     const btnEn = document.getElementById("btnChooseEnglish");
     const btnHi = document.getElementById("btnChooseHinglish");
     if(btnEn) btnEn.style.borderColor = (cur === "en") ? "#0077f5" : "#e2e8f0";
@@ -5326,7 +5560,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 
   window.selectAppLanguage = function(lang){
     window.appLang = lang;
-    localStorage.setItem("dkh_lang", lang);
+    localStorage.setItem("dkh_lang", lang); localStorage.setItem("dkh_app_lang_v1", lang);
     localStorage.setItem("dkh_lang_chosen", "1");
     localStorage.setItem("dkh_lang_prompted_v1", "1");
     const ov = document.getElementById("langSelectOverlay");
@@ -5380,7 +5614,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   });
 
   function bootBilingual(){
-    const saved = localStorage.getItem("dkh_lang") || "hi";
+    const saved = localStorage.getItem("dkh_lang") || "en";
     window.appLang = saved;
     if(saved === "en"){
       applyLanguageToDOM("en");
@@ -5409,7 +5643,11 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 <script>
 // === PERMANENT STORAGE BACKUP & AUTO-HIDE SETUP POPUP ===
 (function initPermanentDairyBackup(){
-  const BACKUP_KEY = 'dkh_permanent_backup_v1';
+  function getUserBackupKey(){
+    const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) ? String(currentUser.uid).replace(/[^a-zA-Z0-9_]/g, '_') : '';
+    return uid ? ('milkbook_backup_' + uid) : '';
+  }
+  const BACKUP_KEY = 'milkbook_backup_v1';
 
   function getNativePrefs(){
     try {
@@ -5436,10 +5674,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     if(typeof _origPersistData === 'function') _origPersistData();
     hideSetupIfDataExists();
     try {
-      const raw = localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'dudh_ka_hisab_v3');
+      const raw = localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'milkbook_data_v1');
       const prefs = getNativePrefs();
       if(raw && prefs && typeof prefs.set === 'function'){
-        prefs.set({ key: BACKUP_KEY, value: raw }).catch(()=>{});
+        const _ubk = getUserBackupKey(); if(_ubk) prefs.set({ key: _ubk, value: raw }).catch(()=>{});
       }
     } catch(e){}
   };
@@ -5458,7 +5696,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   // On app launch, if localStorage was cleared by Android after a few days, restore from Native Preferences
   window.addEventListener('DOMContentLoaded', async function(){
     try {
-      const sKey = typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'dudh_ka_hisab_v3';
+      const sKey = typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'milkbook_data_v1';
       const currentRaw = localStorage.getItem(sKey);
       const parsed = currentRaw ? JSON.parse(currentRaw) : null;
       const missingDairy = !parsed || !parsed.dairyInfo || !parsed.dairyInfo.name;
@@ -5466,7 +5704,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
       if(missingDairy){
         const prefs = getNativePrefs();
         if(prefs && typeof prefs.get === 'function'){
-          const saved = await prefs.get({ key: BACKUP_KEY });
+          const saved = await prefs.get({ key: getUserBackupKey() || '__none__' });
           if(saved && saved.value){
             localStorage.setItem(sKey, saved.value);
             if(typeof loadData === 'function') loadData();
@@ -5553,54 +5791,1338 @@ if(typeof _origReceivePay === 'function'){
   };
 }
 </script>
-</body>
-</html>
+<script>
+// === FIX DASHBOARD OVERVIEW DATE FILTER, CUSTOM CALENDAR & OUTSIDE CLICK CLOSE ===
+window.dkhDayMenuFixApplied = true;
 
+function updateDayRadioIcons(activeType){
+  const map = { today: 'rad-today', yesterday: 'rad-yesterday', custom: 'rad-custom' };
+  Object.keys(map).forEach(k => {
+    const el = document.getElementById(map[k]);
+    if(!el) return;
+    if(k === activeType){
+      el.className = 'fa-regular fa-circle-dot text-blue-600';
+      el.parentElement?.classList.add('text-blue-600');
+    } else {
+      el.className = 'fa-regular fa-circle text-slate-400';
+      el.parentElement?.classList.remove('text-blue-600');
+    }
+  });
+}
 
+window.selectOverviewDay = function(type){
+  const m = document.getElementById('dayFilterMenu');
+  if(type === 'today'){
+    dayOffset = 0;
+    updateDayRadioIcons('today');
+    if(m) m.classList.add('hidden');
+    if(typeof renderDashboard === 'function') renderDashboard();
+  } else if(type === 'yesterday'){
+    dayOffset = -1;
+    updateDayRadioIcons('yesterday');
+    if(m) m.classList.add('hidden');
+    if(typeof renderDashboard === 'function') renderDashboard();
+  }
+};
 
+window.applyCustomOverviewDate = function(val){
+  if(!val) return;
+  const base = new Date(todayISO + 'T00:00:00');
+  const chosen = new Date(val + 'T00:00:00');
+  dayOffset = Math.round((chosen - base) / 86400000);
+  updateDayRadioIcons('custom');
+  const m = document.getElementById('dayFilterMenu');
+  if(m) m.classList.add('hidden');
+  if(typeof renderDashboard === 'function') renderDashboard();
+};
 
+document.addEventListener('click', function(e){
+  const menu = document.getElementById('dayFilterMenu');
+  if(!menu || menu.classList.contains('hidden')) return;
+  const wrapper = menu.parentElement;
+  if(wrapper && !wrapper.contains(e.target)){
+    menu.classList.add('hidden');
+  }
+});
+</script>
+<script>
+// === SAVE MORNING + EVENING TOGETHER ('BOTH' SHIFT) ===
+window.dkhBothShiftSaveReady = true;
 
+const _origSetEntryShift = window.setEntryShift;
+window.setEntryShift = function(s){
+  entryShift = s;
+  const am = document.getElementById('bs-shift-am');
+  const pm = document.getElementById('bs-shift-pm');
+  const bo = document.getElementById('bs-shift-both');
+  if(am) am.classList.toggle('active', s === 'AM');
+  if(pm) pm.classList.toggle('active', s === 'PM');
+  if(bo) bo.classList.toggle('active', s === 'BOTH');
 
+  if(s === 'BOTH'){
+    const c = typeof custById === 'function' ? custById(activeEntryCustomerId) : null;
+    const p = (c && c.plan && (c.plan.am || c.plan.pm)) ? (c.plan.am || c.plan.pm) : {};
+    const bInp = document.getElementById('bs-buffalo-qty');
+    const cInp = document.getElementById('bs-cow-qty');
+    if(bInp && !bInp.value && p.buf) bInp.value = p.buf;
+    if(cInp && !cInp.value && p.cow) cInp.value = p.cow;
+  } else if(typeof _origSetEntryShift === 'function'){
+    _origSetEntryShift(s);
+  }
+};
 
+const _origOpenAddEntrySheet = window.openAddEntrySheet;
+if(typeof _origOpenAddEntrySheet === 'function'){
+  window.openAddEntrySheet = function(custId, preferredShift){
+    _origOpenAddEntrySheet(custId, preferredShift);
+    const bo = document.getElementById('bs-shift-both');
+    if(bo) bo.classList.toggle('active', preferredShift === 'BOTH');
+  };
+}
 
+const _prevSaveSheetEntry = window.saveSheetEntry;
+window.saveSheetEntry = function(){
+  if(entryShift !== 'BOTH'){
+    if(typeof _prevSaveSheetEntry === 'function') return _prevSaveSheetEntry();
+    return;
+  }
+  const c = typeof custById === 'function' ? custById(activeEntryCustomerId) : null;
+  if(!c) return;
 
+  const bufVal = parseFloat(document.getElementById('bs-buffalo-qty')?.value) || 0;
+  const cowVal = parseFloat(document.getElementById('bs-cow-qty')?.value) || 0;
+  const extVal = parseFloat(document.getElementById('bs-extra-amt')?.value) || 0;
+  const isHol = Boolean(typeof entryIsHoliday !== 'undefined' && entryIsHoliday);
 
+  const shiftsToSave = ['AM', 'PM'];
+  let savedCount = 0;
 
+  shiftsToSave.forEach((sh, idx) => {
+    if(typeof isCustomerOnHoliday === 'function' && isCustomerOnHoliday(activeEntryCustomerId, entryDate, sh)){
+      return;
+    }
+    const i = entries.findIndex(e => String(e.cust) === String(activeEntryCustomerId) && e.date === entryDate && e.shift === sh);
+    const rec = {
+      cust: activeEntryCustomerId,
+      date: entryDate,
+      shift: sh,
+      buf: isHol ? 0 : bufVal,
+      cow: isHol ? 0 : cowVal,
+      extra: (isHol || idx > 0) ? 0 : extVal,
+      holiday: isHol
+    };
+    if(i >= 0) Object.assign(entries[i], rec);
+    else entries.push({ id: Date.now() + idx, ...rec });
+    savedCount++;
+  });
 
+  if(savedCount === 0){
+    if(typeof showHolidaySelectedPopup === 'function'){
+      showHolidaySelectedPopup('Morning aur Evening dono shift me Holiday hai — entry add nahi hui.');
+    }
+    return;
+  }
 
+  if(typeof persistData === 'function') persistData();
+  if(typeof closeSheet === 'function') closeSheet();
+  if(typeof toast === 'function') toast(`${c.name} ki Morning + Evening dono entry save ho gayi ✓`);
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+};
+</script>
+<!-- Compact Currency & Unit Selector Dialog -->
+<dialog id="currUnitDialog" class="rounded-3xl p-0 w-[90vw] max-w-[360px] border-0 shadow-2xl backdrop:bg-slate-900/50">
+  <div class="p-4 bg-white space-y-3.5">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <div>
+        <div class="font-extrabold text-[15px] text-slate-800">Currency &amp; Milk Unit</div>
+        <div class="text-[11px] text-slate-400">Select your region format</div>
+      </div>
+      <button type="button" onclick="document.getElementById('currUnitDialog')?.close()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
 
+    <div>
+      <div class="text-[11px] font-bold text-slate-400 uppercase mb-1.5">Currency Symbol</div>
+      <div class="grid grid-cols-4 gap-2" id="currChoiceGrid">
+        <button type="button" data-curr="₹" onclick="selectAppCurrency('₹')" class="curr-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px] text-slate-700">₹ INR</button>
+        <button type="button" data-curr="$" onclick="selectAppCurrency('$')" class="curr-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px] text-slate-700">$ USD</button>
+        <button type="button" data-curr="£" onclick="selectAppCurrency('£')" class="curr-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px] text-slate-700">£ GBP</button>
+        <button type="button" data-curr="€" onclick="selectAppCurrency('€')" class="curr-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px] text-slate-700">€ EUR</button>
+      </div>
+    </div>
 
+    <div>
+      <div class="text-[11px] font-bold text-slate-400 uppercase mb-1.5">Measurement Unit</div>
+      <div class="grid grid-cols-3 gap-2" id="unitChoiceGrid">
+        <button type="button" data-unit="L" onclick="selectAppUnit('L')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[12.5px] text-slate-700">Litre (L)</button>
+        <button type="button" data-unit="gal" onclick="selectAppUnit('gal')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[12.5px] text-slate-700">Gallon (gal)</button>
+        <button type="button" data-unit="qt" onclick="selectAppUnit('qt')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[12.5px] text-slate-700">Quart (qt)</button>
+      </div>
+    </div>
 
+    <button type="button" onclick="document.getElementById('currUnitDialog')?.close()" class="w-full bg-blue-600 text-white font-bold text-[13px] py-3 rounded-xl shadow-md shadow-blue-600/20">Save &amp; Apply</button>
+  </div>
+</dialog>
 
+<script>
+// === PHASE 1 GLOBAL LAUNCH: DEFAULT ENGLISH + CURRENCY (₹/$/£/€) & UNIT (L/gal/qt) ===
+window.dkhGlobalV1LaunchReady = true;
 
+(function initGlobalSettings(){
+  const CURR_KEY = 'dkh_currency_symbol_v1';
+  const UNIT_KEY = 'dkh_milk_unit_v1';
+  const LANG_KEY = 'dkh_app_lang_v1';
 
+  // Default English for fresh international installs unless user explicitly chose Hinglish/Hindi
+  if(!localStorage.getItem(LANG_KEY)){
+    localStorage.setItem(LANG_KEY, 'en');
+  }
+  if(!localStorage.getItem(CURR_KEY)){
+    localStorage.setItem(CURR_KEY, '₹');
+  }
+  if(!localStorage.getItem(UNIT_KEY)){
+    localStorage.setItem(UNIT_KEY, 'L');
+  }
 
+  window.getAppCurrency = function(){ return localStorage.getItem(CURR_KEY) || '₹'; };
+  window.getAppUnit = function(){ return localStorage.getItem(UNIT_KEY) || 'L'; };
 
+  function updateCurrUnitLabels(){
+    const c = getAppCurrency();
+    const u = getAppUnit();
+    const cNames = { '₹': '₹ (INR)', '$': '$ (USD)', '£': '£ (GBP)', '€': '€ (EUR)' };
+    const uNames = { 'L': 'L (Litre)', 'gal': 'gal (Gallon)', 'qt': 'qt (Quart)' };
+    const lbl = document.getElementById('currUnitLbl');
+    if(lbl) lbl.textContent = (cNames[c] || c) + ' · ' + (uNames[u] || u);
 
+    document.querySelectorAll('.curr-opt').forEach(btn => {
+      const on = btn.dataset.curr === c;
+      btn.classList.toggle('bg-blue-600', on);
+      btn.classList.toggle('text-white', on);
+      btn.classList.toggle('border-blue-600', on);
+    });
+    document.querySelectorAll('.unit-opt').forEach(btn => {
+      const on = btn.dataset.unit === u;
+      btn.classList.toggle('bg-blue-600', on);
+      btn.classList.toggle('text-white', on);
+      btn.classList.toggle('border-blue-600', on);
+    });
+  }
 
+  window.openCurrencyUnitModal = function(){
+    updateCurrUnitLabels();
+    const dlg = document.getElementById('currUnitDialog');
+    if(dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  };
 
+  window.selectAppCurrency = function(sym){
+    localStorage.setItem(CURR_KEY, sym);
+    updateCurrUnitLabels();
+    applyGlobalFormatToDOM();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    if(typeof renderBilling === 'function') renderBilling();
+    if(typeof renderReports === 'function') renderReports();
+  };
 
+  window.selectAppUnit = function(unit){
+    localStorage.setItem(UNIT_KEY, unit);
+    updateCurrUnitLabels();
+    applyGlobalFormatToDOM();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    if(typeof renderBilling === 'function') renderBilling();
+    if(typeof renderReports === 'function') renderReports();
+  };
 
+  // Override currency formatters (inr / inr2) dynamically while keeping exact math
+  const _origInr = window.inr;
+  window.inr = function(v){
+    const sym = getAppCurrency();
+    if(typeof _origInr === 'function') return String(_origInr(v)).replace(/₹/g, sym);
+    return sym + Math.round(Number(v) || 0);
+  };
+  const _origInr2 = window.inr2;
+  window.inr2 = function(v){
+    const sym = getAppCurrency();
+    if(typeof _origInr2 === 'function') return String(_origInr2(v)).replace(/₹/g, sym);
+    return sym + (Number(v) || 0).toFixed(2);
+  };
 
+  // Dynamically transform rendered currency & unit labels across DOM without changing layout
+  let applyingDom = false;
+  function applyGlobalFormatToDOM(){
+    if(applyingDom) return;
+    const sym = getAppCurrency();
+    const unit = getAppUnit();
+    const lang = localStorage.getItem(LANG_KEY) || 'en';
+    if(sym === '₹' && unit === 'L' && lang !== 'en') return;
 
+    applyingDom = true;
+    try {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while((node = walker.nextNode())){
+        const p = node.parentElement;
+        if(!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.closest('#currUnitDialog')) continue;
+        let txt = node.nodeValue;
+        if(!txt || !txt.trim()) continue;
+        let next = txt;
 
+        if(sym !== '₹' && next.includes('₹')){
+          next = next.replace(/₹/g, sym);
+        }
+        if(unit !== 'L'){
+          next = next
+            .replace(/(\d+(?:\.\d+)?)\s*L\b/g, '$1 ' + unit)
+            .replace(/\/L\b/g, '/' + unit)
+            .replace(/\(L\)/g, '(' + unit + ')');
+        }
+        if(lang === 'en' && typeof translateToEnglish === 'function'){
+          next = translateToEnglish(next);
+        }
+        if(next !== txt) node.nodeValue = next;
+      }
+    } finally {
+      applyingDom = false;
+    }
+  }
 
+  window.addEventListener('DOMContentLoaded', function(){
+    updateCurrUnitLabels();
+    applyGlobalFormatToDOM();
+    const obs = new MutationObserver(function(){ applyGlobalFormatToDOM(); });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+})();
+</script>
+<script>
+// === UNIFIED ENGLISH POPUP, ALERT, CONFIRM & MODAL TRANSLATOR ===
+(function initUnifiedEnglishPopups(){
+  if(!localStorage.getItem("dkh_lang")){
+    localStorage.setItem("dkh_lang", "en");
+  }
+  localStorage.setItem("dkh_app_lang_v1", localStorage.getItem("dkh_lang") || "en");
 
+  function isEn(){
+    return (localStorage.getItem("dkh_lang") || "en") === "en";
+  }
 
+  window.smartEnText = function(raw){
+    if(!raw || !isEn()) return raw;
+    let s = String(raw);
 
+    // Exact & dynamic popup/alert/confirm/toast patterns
+    s = s
+      .replace(/Kya aap "([^"]+)" \(Card ([^)]+)\) ko delete karna chahte hain\?/gi, 'Do you want to delete "$1" (Card $2)?')
+      .replace(/(.+) ki Morning \+ Evening dono entry save ho gayi\s*✓?/gi, '$1 Morning + Evening entries saved ✓')
+      .replace(/Morning aur Evening dono shift me Holiday hai\s*[—-]\s*entry add nahi hui\.?/gi, 'Holiday is active for both Morning and Evening shifts — entry was not added.')
+      .replace(/Kya aap Gmail account se logout karna chahte hain\?/gi, 'Do you want to log out from your Gmail account?')
+      .replace(/Kya aap Mobile account se logout karna chahte hain\?/gi, 'Do you want to log out from your Mobile account?')
+      .replace(/Kya aap saara data delete karke fresh dairy hisab shuru karna chahte hain\?/gi, 'Do you want to delete all data and start a fresh dairy ledger?')
+      .replace(/Kya aap sachmuch apna account aur sara dairy data permanently delete karna chahte hain\?/gi, 'Are you sure you want to permanently delete your account and all dairy data?')
+      .replace(/Desktop browser me Google Popup ke liye internet zaroori hai, ya neeche Skip dabayein\.?/gi, 'Internet is required for Google Popup in desktop browser, or tap Skip below.')
+      .replace(/Google Cloud par data sync ho gaya\s*✓?/gi, 'Data synced to Google Cloud ✓')
+      .replace(/Contacts plugin load nahi hua hai \(APK rebuild zaroori hai\)\.?/gi, 'Contacts plugin is not loaded (APK rebuild required).')
+      .replace(/Phone Settings\s*->\s*Apps\s*->\s*(?:Dudh ka Hisab|MilkBook)\s*->\s*Permissions me jaakar Contacts permission Allow karein\.?/gi, 'Go to Phone Settings -> Apps -> MilkBook -> Permissions and allow Contacts permission.')
+      .replace(/Phonebook me koi 10-digit mobile number wala contact nahi mila\.?/gi, 'No contact with a valid mobile number was found in your phonebook.')
+      .replace(/Sahi amount dalein\.?/gi, 'Please enter a valid amount.')
+      .replace(/Is customer ka valid mobile number save nahi hai\.?/gi, 'No valid mobile number is saved for this customer.')
+      .replace(/Apni Dairy ka naam likhein \(Verify ke liye\)/gi, 'Apni Dairy ka naam likhein (Verify ke liye)')
+      .replace(/Apni Dairy ki details aur default rate bharein/gi, 'Enter your dairy details & default milk rates')
+      .replace(/Kya aap is holiday ko hata kar entry save karna chahte hain\?/gi, 'Do you want to remove this holiday and save the entry?')
+      .replace(/Is din Holiday mark hai\.?/gi, 'This date is marked as a Holiday.')
+      .replace(/Holiday remove ho gaya/gi, 'Holiday removed')
+      .replace(/Holiday save ho gaya/gi, 'Holiday saved')
+      .replace(/Entry save ho gayi/gi, 'Entry saved')
+      .replace(/Entry delete ho gayi/gi, 'Entry deleted')
+      .replace(/Payment save ho gaya/gi, 'Payment saved')
+      .replace(/Customer add ho gaya/gi, 'Customer added')
+      .replace(/Customer update ho gaya/gi, 'Customer updated')
+      .replace(/Customer delete ho gaya/gi, 'Customer deleted')
+      .replace(/Bill copy ho gaya/gi, 'Bill copied to clipboard')
+      .replace(/Data restore ho gaya/gi, 'Data restored successfully')
+      .replace(/Backup download ho gaya/gi, 'Backup downloaded');
 
+    if(typeof translateToEnglish === "function"){
+      s = translateToEnglish(s);
+    }
+    return s;
+  };
 
+  // Wrap alert, confirm, and toast so every popup message is translated in English mode
+  const _baseAlert = window.alert.bind(window);
+  window.alert = function(msg){ return _baseAlert(window.smartEnText(msg)); };
 
+  const _baseConfirm = window.confirm.bind(window);
+  window.confirm = function(msg){ return _baseConfirm(window.smartEnText(msg)); };
 
+  function wrapToast(){
+    if(typeof window.toast === "function" && !window.toast._enWrapped){
+      const _origToast = window.toast;
+      window.toast = function(msg, ...rest){
+        return _origToast.call(this, window.smartEnText(msg), ...rest);
+      };
+      window.toast._enWrapped = true;
+    }
+    if(typeof window.showHolidayReplaceConfirm === "function" && !window.showHolidayReplaceConfirm._enWrapped){
+      const _origHolConfirm = window.showHolidayReplaceConfirm;
+      window.showHolidayReplaceConfirm = function(msg, onConfirm){
+        return _origHolConfirm.call(this, window.smartEnText(msg), onConfirm);
+      };
+      window.showHolidayReplaceConfirm._enWrapped = true;
+    }
+    if(typeof window.showHolidaySelectedPopup === "function" && !window.showHolidaySelectedPopup._enWrapped){
+      const _origHolPop = window.showHolidaySelectedPopup;
+      window.showHolidaySelectedPopup = function(msg){
+        return _origHolPop.call(this, window.smartEnText(msg));
+      };
+      window.showHolidaySelectedPopup._enWrapped = true;
+    }
+  }
 
+  function translateAllPopupsInDOM(){
+    if(!isEn() || !document.body) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while((n = walker.nextNode())){
+      const p = n.parentElement;
+      if(!p || p.tagName === "SCRIPT" || p.tagName === "STYLE") continue;
+      if(n.nodeValue && n.nodeValue.trim()){
+        const next = window.smartEnText(n.nodeValue);
+        if(next !== n.nodeValue) n.nodeValue = next;
+      }
+    }
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      const ph = el.getAttribute("placeholder");
+      const nextPh = window.smartEnText(ph);
+      if(nextPh && nextPh !== ph) el.setAttribute("placeholder", nextPh);
+    });
+  }
 
+  window.addEventListener("DOMContentLoaded", function(){
+    wrapToast();
+    translateAllPopupsInDOM();
+    const popupObs = new MutationObserver(function(){
+      wrapToast();
+      translateAllPopupsInDOM();
+    });
+    popupObs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "open", "placeholder"] });
+  });
+})();
+</script>
+<script>window.addEventListener('DOMContentLoaded', () => {
+  const hasSess = !!localStorage.getItem('milkbook_mobile_session_v1');
+  const skip = localStorage.getItem('milkbook_skip_login') === '1';
+  const ov = document.getElementById('loginOverlay');
+  if(ov && !hasSess && !skip){ ov.classList.remove('hidden'); }
+});</script>
+<div id="currUnitModal" class="hidden fixed inset-0 z-[2600] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="bg-white w-full max-w-[380px] rounded-3xl p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="font-black text-[17px] text-slate-800">Currency &amp; Quantity Unit</div>
+        <div class="text-[11.5px] text-slate-400">Select currency symbol &amp; milk unit</div>
+      </div>
+      <button onclick="document.getElementById('currUnitModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div>
+      <label class="text-[11px] font-bold text-slate-400">CURRENCY SYMBOL</label>
+      <div class="grid grid-cols-3 gap-2 mt-1.5" id="currChoiceGrid">
+        <button type="button" data-cur="₹" onclick="selectCurrChoice('₹')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">₹ (INR)</button>
+        <button type="button" data-cur="$" onclick="selectCurrChoice('$')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">$ (USD)</button>
+        <button type="button" data-cur="€" onclick="selectCurrChoice('€')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">€ (EUR)</button>
+        <button type="button" data-cur="£" onclick="selectCurrChoice('£')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">£ (GBP)</button>
+        <button type="button" data-cur="AED" onclick="selectCurrChoice('AED')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">AED</button>
+        <button type="button" data-cur="SAR" onclick="selectCurrChoice('SAR')" class="cur-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">SAR</button>
+      </div>
+    </div>
+    <div>
+      <label class="text-[11px] font-bold text-slate-400">MILK QUANTITY UNIT</label>
+      <div class="grid grid-cols-2 gap-2 mt-1.5" id="unitChoiceGrid">
+        <button type="button" data-unit="L" onclick="selectUnitChoice('L')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">Liters (L)</button>
+        <button type="button" data-unit="gal" onclick="selectUnitChoice('gal')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">Gallons (gal)</button>
+        <button type="button" data-unit="qt" onclick="selectUnitChoice('qt')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">Quarts (qt)</button>
+        <button type="button" data-unit="Kg" onclick="selectUnitChoice('Kg')" class="unit-opt py-2.5 rounded-xl border border-slate-200 font-extrabold text-[13px]">Kilograms (Kg)</button>
+      </div>
+    </div>
+    <button type="button" onclick="saveCurrencyAndUnit()" class="w-full py-3 rounded-2xl bg-[#1266e8] text-white font-extrabold text-[14px] shadow-md">Save &amp; Apply</button>
+  </div>
+</div>
+<script>
+let _selCur = localStorage.getItem('dkh_currency_symbol_v1') || localStorage.getItem('dkh_currency') || '₹';
+let _selUnit = localStorage.getItem('dkh_milk_unit_v1') || 'L';
+function refreshCurrUnitSubtitle(){
+  const c = localStorage.getItem('dkh_currency_symbol_v1') || localStorage.getItem('dkh_currency') || '₹';
+  const u = localStorage.getItem('dkh_milk_unit_v1') || 'L';
+  const lbl = document.getElementById('currUnitSubLbl');
+  if(lbl) lbl.textContent = 'Current: ' + c + ' · ' + u;
+}
+function selectCurrChoice(c){
+  _selCur = c;
+  document.querySelectorAll('.cur-opt').forEach(b => {
+    const active = b.getAttribute('data-cur') === c;
+    b.style.background = active ? '#eff6ff' : '#fff';
+    b.style.borderColor = active ? '#1266e8' : '#e2e8f0';
+    b.style.color = active ? '#1266e8' : '#1e293b';
+  });
+}
+function selectUnitChoice(u){
+  _selUnit = u;
+  document.querySelectorAll('.unit-opt').forEach(b => {
+    const active = b.getAttribute('data-unit') === u;
+    b.style.background = active ? '#eff6ff' : '#fff';
+    b.style.borderColor = active ? '#1266e8' : '#e2e8f0';
+    b.style.color = active ? '#1266e8' : '#1e293b';
+  });
+}
+function openCurrencyUnitModal(){
+  _selCur = localStorage.getItem('dkh_currency_symbol_v1') || localStorage.getItem('dkh_currency') || '₹';
+  _selUnit = localStorage.getItem('dkh_milk_unit_v1') || 'L';
+  selectCurrChoice(_selCur);
+  selectUnitChoice(_selUnit);
+  document.getElementById('currUnitModal')?.classList.remove('hidden');
+}
+function saveCurrencyAndUnit(){
+  localStorage.setItem('dkh_currency_symbol_v1', _selCur);
+  localStorage.setItem('dkh_currency', _selCur);
+  localStorage.setItem('dkh_milk_unit_v1', _selUnit);
+  refreshCurrUnitSubtitle();
+  document.getElementById('currUnitModal')?.classList.add('hidden');
+  if(typeof applyDairyHeader === 'function') applyDairyHeader();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+  if(typeof renderReports === 'function') renderReports();
+  toast(localStorage.getItem('dkh_lang')==='en' ? ('Updated to ' + _selCur + ' & ' + _selUnit + ' \u2713') : ('Currency (' + _selCur + ') aur Unit (' + _selUnit + ') update ho gaya \u2713'));
+}
+window.addEventListener('DOMContentLoaded', refreshCurrUnitSubtitle);
+</script>
+<div id="customDateModal" class="hidden fixed inset-0 z-[2700] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="font-black text-[17px] text-slate-800">Select Custom Date</div>
+        <div class="text-[11.5px] text-slate-400">Choose a date to view milk summary</div>
+      </div>
+      <button type="button" onclick="document.getElementById('customDateModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div>
+      <label class="text-[11px] font-bold text-slate-400">TAP BELOW TO OPEN CALENDAR</label>
+      <input type="date" id="modalCustomDateInp" class="w-full mt-1.5 px-3.5 py-3 rounded-xl border-2 border-blue-200 bg-blue-50/40 text-[15px] font-extrabold text-slate-800" />
+    </div>
+    <button type="button" onclick="confirmCustomOverviewDate()" class="w-full py-3 rounded-2xl bg-[#1266e8] text-white font-extrabold text-[14px] shadow-md">Show Summary &rarr;</button>
+  </div>
+</div>
+<script>
+function openCustomOverviewDateModal(){
+  const dd = document.getElementById('overviewDateMenu') || document.querySelector('[id*="overview"][class*="absolute"]');
+  if(dd) dd.classList.add('hidden');
+  const inp = document.getElementById('modalCustomDateInp');
+  if(inp && !inp.value){
+    const d = new Date();
+    inp.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  document.getElementById('customDateModal')?.classList.remove('hidden');
+  setTimeout(() => { try { inp && inp.showPicker && inp.showPicker(); } catch(e){} }, 120);
+}
+function confirmCustomOverviewDate(){
+  const val = document.getElementById('modalCustomDateInp')?.value;
+  if(!val) return;
+  document.getElementById('customDateModal')?.classList.add('hidden');
+  if(typeof applyCustomOverviewDate === 'function') applyCustomOverviewDate(val);
+}
+</script>
+<script>
+window.hideSetupIfExistingUser = function(){
+  try {
+    const raw = localStorage.getItem(window.getActiveVaultKey());
+    const p = raw ? JSON.parse(raw) : null;
+    const hasSaved = (typeof dairyInfo !== "undefined" && dairyInfo && dairyInfo.name) || (p && p.dairyInfo && p.dairyInfo.name) || (p && Array.isArray(p.customers) && p.customers.length > 0);
+    if(hasSaved){
+      if(p && p.dairyInfo && p.dairyInfo.name && (!dairyInfo || !dairyInfo.name)) dairyInfo = p.dairyInfo;
+      const so = document.getElementById("setupOverlay");
+      if(so) so.classList.add("hidden");
+      if(typeof applyDairyHeader === "function") applyDairyHeader();
+      return true;
+    }
+  } catch(e){}
+  return false;
+};
+</script>
 
+<script>
+(function initStablePhoneEmailAccounts(){
+  const DB_KEY = 'milkbook_permanent_accounts_v2';
 
+  function getStableAccountId(){
+    try {
+      const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      if(sess && sess.mobile){
+        const m10 = String(sess.mobile).replace(/\D/g,'').slice(-10);
+        if(m10.length === 10) return 'mob_' + m10;
+      }
+      if(typeof currentUser !== 'undefined' && currentUser){
+        if(currentUser.phoneNumber){
+          const p10 = String(currentUser.phoneNumber).replace(/\D/g,'').slice(-10);
+          if(p10.length === 10) return 'mob_' + p10;
+        }
+        if(currentUser.uid && String(currentUser.uid).startsWith('mobile_')){
+          const u10 = String(currentUser.uid).replace(/\D/g,'').slice(-10);
+          if(u10.length === 10) return 'mob_' + u10;
+        }
+        if(currentUser.email && !String(currentUser.email).includes('@milkbook')){
+          return 'mail_' + String(currentUser.email).toLowerCase().trim();
+        }
+      }
+      if(typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone){
+        const d10 = String(dairyInfo.phone).replace(/\D/g,'').slice(-10);
+        if(d10.length === 10) return 'mob_' + d10;
+      }
+    } catch(e){}
+    return '';
+  }
 
+  function readAllAccounts(){
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}') || {}; } catch(e){ return {}; }
+  }
 
+  function writeAllAccounts(all){
+    try {
+      const s = JSON.stringify(all);
+      localStorage.setItem(DB_KEY, s);
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+        Capacitor.Plugins.Preferences.set({ key: DB_KEY, value: s }).catch(()=>{});
+      }
+    } catch(e){}
+  }
 
+  // Restore from Android Native Preferences on boot if needed
+  (async function bootRestore(){
+    try {
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+        const r = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
+        if(r && r.value && !localStorage.getItem(DB_KEY)){
+          localStorage.setItem(DB_KEY, r.value);
+          const id = getStableAccountId();
+          if(id) applyAccountToUI(id);
+        }
+      }
+    } catch(e){}
+  })();
 
+  window.saveCurrentStableAccount = function(){
+    const id = getStableAccountId();
+    if(!id) return;
+    const all = readAllAccounts();
+    all[id] = {
+      dairyInfo: (typeof dairyInfo !== 'undefined' && dairyInfo) ? dairyInfo : null,
+      customers: Array.isArray(customers) ? customers : [],
+      entries: Array.isArray(entries) ? entries : [],
+      payments: (payments && typeof payments === 'object' && !Array.isArray(payments)) ? payments : {},
+      packetSales: (typeof packetSales !== 'undefined' && Array.isArray(packetSales)) ? packetSales : [],
+      paymentHistory: (typeof paymentHistory !== 'undefined' && Array.isArray(paymentHistory)) ? paymentHistory : [],
+      updatedAt: Date.now()
+    };
+    writeAllAccounts(all);
+  };
 
+  window.applyAccountToUI = async function(explicitId){
+    const id = explicitId || getStableAccountId();
+    if(!id) return;
+    try {
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+        const nat = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
+        if(nat && nat.value) localStorage.setItem(DB_KEY, nat.value);
+      }
+    } catch(e){}
+    const all = readAllAccounts();
+    let rec = all[id];
 
+    // If local record missing or has 0 customers, check Firestore once for this phone number
+    if((!rec || !rec.dairyInfo || !rec.dairyInfo.name) && id.startsWith('mob_') && typeof fbDb !== 'undefined' && fbDb){
+      const m10 = id.replace('mob_', '');
+      try {
+        if(typeof ensureFirebaseAuthForMobile === 'function') await ensureFirebaseAuthForMobile();
+        const q1 = await fbDb.collection('users').doc('mobile_91' + m10).get().catch(()=>null);
+        if(q1 && q1.exists && q1.data() && q1.data().data) rec = q1.data().data;
+        if(!rec || !rec.dairyInfo){
+          const q2 = await fbDb.collection('users').where('phone', 'in', ['+91'+m10, m10, '91'+m10]).limit(5).get().catch(()=>null);
+          if(q2) q2.forEach(doc => {
+            const d = doc.data() && doc.data().data;
+            if(d && ((d.customers && d.customers.length > 0) || (d.dairyInfo && d.dairyInfo.name))){
+              if(!rec || (d.customers||[]).length >= (rec.customers||[]).length) rec = d;
+            }
+          });
+        }
+        if(rec && (rec.dairyInfo || (rec.customers && rec.customers.length))){
+          all[id] = rec;
+          writeAllAccounts(all);
+        }
+      } catch(e){}
+    }
 
+    if(rec && ((rec.dairyInfo && rec.dairyInfo.name) || (rec.customers && rec.customers.length > 0))){
+      dairyInfo = rec.dairyInfo || null;
+      customers = Array.isArray(rec.customers) ? rec.customers : [];
+      entries = Array.isArray(rec.entries) ? rec.entries : [];
+      payments = Array.isArray(rec.payments) ? rec.payments : [];
+      document.getElementById('setupOverlay')?.classList.add('hidden');
+    } else {
+      dairyInfo = null; customers = []; entries = []; payments = [];
+      ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(elId => { const el = document.getElementById(elId); if(el) el.value = ''; });
+      if(id.startsWith('mob_') && document.getElementById('setupDairyPhone')){
+        document.getElementById('setupDairyPhone').value = id.replace('mob_', '');
+      }
+      document.getElementById('setupOverlay')?.classList.remove('hidden');
+    }
+    if(typeof applyDairyHeader === 'function') applyDairyHeader();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    if(typeof renderBilling === 'function') renderBilling();
+    if(typeof renderReports === 'function') renderReports();
+  };
 
+  // Override save hooks to always save under stable phone/email key
+  const _p = window.persistData;
+  window.persistData = function(){
+    if(typeof _p === 'function') _p.apply(this, arguments);
+    window.saveCurrentStableAccount();
+  };
+  const _s = window.saveDairySetup;
+  if(typeof _s === 'function'){
+    window.saveDairySetup = function(ev){
+      const r = _s.apply(this, arguments);
+      window.saveCurrentStableAccount();
+      return r;
+    };
+  }
+})();
+</script>
+<script>
+(function lockFinalMultiAccountEngine(){
+  const DB_KEY = 'milkbook_permanent_accounts_v2';
+
+  // 1. Clean legacy duplicate keys once & fix mob_9828518636 entry
+  try {
+    ['milkbook_accounts_db_v1','milkbook_data_v1','milkbook_backup_v1','dudh_ka_hisab_v3'].forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).forEach(k => { if(k.startsWith('milkbook_vault_') || k.startsWith('milkbook_backup_')) localStorage.removeItem(k); });
+    if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+      ['milkbook_accounts_db_v1','milkbook_backup_aTOuBkXMkCRnbqPZ5HhZB66FjmD2','milkbook_backup_wNkguOF4IdWRaAvzuNUDSg7prqj1'].forEach(k => Capacitor.Plugins.Preferences.remove({key:k}).catch(()=>{}));
+    }
+    const rawAll = localStorage.getItem(DB_KEY);
+    if(rawAll){
+      const all = JSON.parse(rawAll);
+      if(all && all['mob_9828518636'] && all['mob_9828518636'].dairyInfo && all['mob_9828518636'].dairyInfo.phone === '7742878183'){
+        all['mob_9828518636'] = { dairyInfo: { name: 'God', phone: '9828518636', place: 'Ajmer', bufRate: 1.5, cowRate: 1.5 }, customers: [], entries: [], payments: [], updatedAt: Date.now() };
+        const fixedStr = JSON.stringify(all);
+        localStorage.setItem(DB_KEY, fixedStr);
+        if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+          Capacitor.Plugins.Preferences.set({ key: DB_KEY, value: fixedStr }).catch(()=>{});
+        }
+      }
+    }
+  } catch(e){}
+
+  // 2. Ensure clean logout clears in-memory state without touching DB_KEY
+  window.signOutGoogle = async function(){
+    if(!confirm('Do you want to log out?')) return;
+    try { if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount(); } catch(e){}
+    try { if(typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser) await fbAuth.signOut(); } catch(e){}
+    localStorage.removeItem('milkbook_mobile_session_v1');
+    localStorage.removeItem('milkbook_skip_login');
+    currentUser = null; dairyInfo = null; customers = []; entries = []; payments = [];
+    ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+    if(typeof updateCloudUI === 'function') updateCloudUI();
+    if(typeof applyDairyHeader === 'function') applyDairyHeader();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    document.getElementById('loginOverlay')?.classList.remove('hidden');
+    toast('Logged out');
+  };
+})();
+</script>
+<script>
+window.exportJsonBackup = async function(){
+  try {
+    const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+    const phoneTag = (sess && sess.mobile) ? String(sess.mobile).slice(-10) : ((dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g,'').slice(-10) : 'backup');
+    const payload = {
+      app: 'MilkBook',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      accountPhone: phoneTag,
+      dairyInfo: dairyInfo || null,
+      customers: Array.isArray(customers) ? customers : [],
+      entries: Array.isArray(entries) ? entries : [],
+      payments: payments || {},
+      packetSales: (typeof packetSales !== 'undefined' && Array.isArray(packetSales)) ? packetSales : [],
+      paymentHistory: (typeof paymentHistory !== 'undefined' && Array.isArray(paymentHistory)) ? paymentHistory : []
+    };
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const fileName = 'MilkBook_Backup_' + phoneTag + '_' + new Date().toISOString().slice(0,10) + '.json';
+
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+      const { Filesystem, Share } = window.Capacitor.Plugins || {};
+      if (Filesystem && Share) {
+        const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        const saved = await Filesystem.writeFile({ path: fileName, data: b64, directory: 'CACHE' });
+        await Share.share({ title: 'MilkBook Backup (' + phoneTag + ')', url: saved.uri, dialogTitle: 'Save or Share JSON Backup' });
+        toast('JSON Backup ready!');
+        return;
+      }
+    }
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('JSON Backup downloaded!');
+  } catch(e) { toast('Backup export failed'); }
+};
+
+window.triggerJsonRestore = function(){
+  const inp = document.getElementById('jsonRestoreInput');
+  if(inp){ inp.value = ''; inp.click(); }
+};
+
+window.handleJsonRestoreFile = function(ev){
+  const file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      const data = JSON.parse(e.target.result);
+      if(!data || (!data.dairyInfo && !Array.isArray(data.customers))){
+        toast('Invalid MilkBook JSON file');
+        return;
+      }
+      if(!confirm('Restore backup for "' + ((data.dairyInfo && data.dairyInfo.name) || 'Dairy') + '" into current active account?')) return;
+      dairyInfo = data.dairyInfo || dairyInfo;
+      customers = Array.isArray(data.customers) ? data.customers : [];
+      entries = Array.isArray(data.entries) ? data.entries : [];
+      payments = data.payments || {};
+      if(typeof packetSales !== 'undefined' && Array.isArray(data.packetSales)) packetSales = data.packetSales;
+      if(typeof paymentHistory !== 'undefined' && Array.isArray(data.paymentHistory)) paymentHistory = data.paymentHistory;
+
+      if(typeof persistData === 'function') persistData();
+      if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount();
+      document.getElementById('setupOverlay')?.classList.add('hidden');
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+      toast('Backup restored & saved permanently!');
+    } catch(err) { toast('JSON read error'); }
+  };
+  reader.readAsText(file);
+};
+</script>
+<script>
+(function(){
+  const _origCur = window.onSetupCurrencyChange;
+  window.onSetupCurrencyChange = function(sym){
+    localStorage.setItem('dkh_currency', sym);
+    if(typeof _origCur === 'function') _origCur.apply(this, arguments);
+    document.querySelectorAll('#setupOverlay label').forEach(lbl => {
+      if(lbl.textContent.includes('/L)')) lbl.textContent = lbl.textContent.replace(/\([₹$]\s*\/L\)/g, '(' + sym + '/L)');
+    });
+    const bInp = document.getElementById('setupDairyBufRate');
+    const cInp = document.getElementById('setupDairyCowRate');
+    if(sym === '₹'){
+      if(bInp && (!bInp.value || bInp.value === '1.50' || bInp.value === '1.5')) bInp.value = '70';
+      if(cInp && (!cInp.value || cInp.value === '1.50' || cInp.value === '1.5')) cInp.value = '60';
+    } else {
+      if(bInp && (!bInp.value || bInp.value === '70')) bInp.value = '1.50';
+      if(cInp && (!cInp.value || cInp.value === '60')) cInp.value = '1.50';
+    }
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem('dkh_currency') || '₹';
+    const sel = document.getElementById('setupDairyCurrency');
+    if(sel){ sel.value = saved; window.onSetupCurrencyChange(saved); }
+  });
+})();
+</script>
+<script>
+window.setWelcomeCurrency = function(sym){
+  localStorage.setItem('dkh_currency', sym);
+  const bInr = document.getElementById('btnCurInr');
+  const bUsd = document.getElementById('btnCurUsd');
+  if(bInr && bUsd){
+    bInr.className = sym === '₹' ? 'px-3 py-1 rounded-lg text-[12px] font-black bg-[#1266e8] text-white shadow-sm' : 'px-3 py-1 rounded-lg text-[12px] font-black bg-white text-slate-700 border border-slate-200';
+    bUsd.className = sym === '$' ? 'px-3 py-1 rounded-lg text-[12px] font-black bg-[#1266e8] text-white shadow-sm' : 'px-3 py-1 rounded-lg text-[12px] font-black bg-white text-slate-700 border border-slate-200';
+  }
+  document.querySelectorAll('#setupOverlay label, #setupOverlay div').forEach(el => {
+    if(el.children.length === 0 && el.textContent.includes('/L)')){
+      el.textContent = el.textContent.replace(/\([₹$]\s*\/L\)/g, '(' + sym + '/L)');
+    }
+  });
+  const bInp = document.getElementById('setupDairyBufRate');
+  const cInp = document.getElementById('setupDairyCowRate');
+  if(sym === '₹'){
+    if(bInp && (!bInp.value || bInp.value === '1.50' || bInp.value === '1.5')) bInp.value = '70';
+    if(cInp && (!cInp.value || cInp.value === '1.50' || cInp.value === '1.5')) cInp.value = '60';
+  } else {
+    if(bInp && (!bInp.value || bInp.value === '70')) bInp.value = '1.50';
+    if(cInp && (!cInp.value || cInp.value === '60')) cInp.value = '1.50';
+  }
+};
+setTimeout(() => { window.setWelcomeCurrency(localStorage.getItem('dkh_currency') || '₹'); }, 300);
+</script>
+<script>
+window.setWelcomeCurrency = function(sym){
+  localStorage.setItem('dkh_currency', sym);
+  const bInr = document.getElementById('btnCurInr');
+  const bUsd = document.getElementById('btnCurUsd');
+  if(bInr && bUsd){
+    bInr.className = sym === '₹' ? 'px-3 py-1 rounded-lg text-[12px] font-black bg-[#1266e8] text-white shadow-sm' : 'px-3 py-1 rounded-lg text-[12px] font-black bg-white text-slate-700 border border-slate-200';
+    bUsd.className = sym === '$' ? 'px-3 py-1 rounded-lg text-[12px] font-black bg-[#1266e8] text-white shadow-sm' : 'px-3 py-1 rounded-lg text-[12px] font-black bg-white text-slate-700 border border-slate-200';
+  }
+  const l1 = document.getElementById('lblSetupBufRate');
+  const l2 = document.getElementById('lblSetupCowRate');
+  if(l1) l1.textContent = 'BUFFALO / WHOLE (' + sym + '/L)';
+  if(l2) l2.textContent = 'COW / REGULAR (' + sym + '/L)';
+  const bInp = document.getElementById('setupDairyBufRate');
+  const cInp = document.getElementById('setupDairyCowRate');
+  if(sym === '₹'){
+    if(bInp && (!bInp.value || bInp.value === '1.50' || bInp.value === '1.5')) bInp.value = '70';
+    if(cInp && (!cInp.value || cInp.value === '1.50' || cInp.value === '1.5')) cInp.value = '60';
+  } else {
+    if(bInp && (!bInp.value || bInp.value === '70')) bInp.value = '1.50';
+    if(cInp && (!cInp.value || cInp.value === '60')) cInp.value = '1.50';
+  }
+};
+setTimeout(() => { window.setWelcomeCurrency(localStorage.getItem('dkh_currency') || '₹'); }, 250);
+</script>
+<script>
+window.setWelcomeCurrency = function(sym){
+  localStorage.setItem('dkh_currency', sym);
+  const bInr = document.getElementById('btnCurInr');
+  const bUsd = document.getElementById('btnCurUsd');
+  if(bInr && bUsd){
+    bInr.className = sym === '₹' ? 'px-3 py-1 rounded-md text-[12px] font-extrabold bg-[#1266e8] text-white transition' : 'px-3 py-1 rounded-md text-[12px] font-extrabold text-slate-600 transition';
+    bUsd.className = sym === '$' ? 'px-3 py-1 rounded-md text-[12px] font-extrabold bg-[#1266e8] text-white transition' : 'px-3 py-1 rounded-md text-[12px] font-extrabold text-slate-600 transition';
+  }
+  const l1 = document.getElementById('lblSetupBufRate');
+  const l2 = document.getElementById('lblSetupCowRate');
+  if(l1) l1.textContent = 'BUFFALO / WHOLE (' + sym + '/L)';
+  if(l2) l2.textContent = 'COW / REGULAR (' + sym + '/L)';
+  const bInp = document.getElementById('setupDairyBufRate');
+  const cInp = document.getElementById('setupDairyCowRate');
+  if(sym === '₹'){
+    if(bInp && (!bInp.value || bInp.value === '1.50' || bInp.value === '1.5')) bInp.value = '70';
+    if(cInp && (!cInp.value || cInp.value === '1.50' || cInp.value === '1.5')) cInp.value = '60';
+  } else {
+    if(bInp && (!bInp.value || bInp.value === '70')) bInp.value = '1.50';
+    if(cInp && (!cInp.value || cInp.value === '60')) cInp.value = '1.50';
+  }
+};
+setTimeout(() => { window.setWelcomeCurrency(localStorage.getItem('dkh_currency') || '₹'); }, 250);
+</script>
+<script>
+// === ENSURE MARK UNPAID REVERTS RECEIVED TO 0 & UPDATES INSIGHTS ===
+(function(){
+  const _origUnpaid = window.markBillUnpaid;
+  if(typeof _origUnpaid === 'function'){
+    window.markBillUnpaid = function(){
+      const r = _origUnpaid.apply(this, arguments);
+      try { if(typeof window.persistData === 'function') window.persistData(); } catch(e){}
+      try { if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount(); } catch(e){}
+      if(typeof window.renderReports === 'function') window.renderReports();
+      if(typeof window.updateReportsInsights === 'function') window.updateReportsInsights();
+      if(typeof window.updateMonthSalesCards === 'function') window.updateMonthSalesCards();
+      return r;
+    };
+  }
+  const _origToggle = window.toggleBillPaidStatus;
+  if(typeof _origToggle === 'function'){
+    window.toggleBillPaidStatus = function(){
+      const r = _origToggle.apply(this, arguments);
+      if(typeof window.renderReports === 'function') window.renderReports();
+      if(typeof window.updateReportsInsights === 'function') window.updateReportsInsights();
+      return r;
+    };
+  }
+})();
+</script>
+<script>
+// === BULLETPROOF PAID / UNPAID & MORE TAB SYNC ===
+(function(){
+  const _origGo = window.go;
+  if(typeof _origGo === 'function'){
+    window.go = function(scr){
+      const r = _origGo.apply(this, arguments);
+      if(scr === 'reports'){
+        setTimeout(() => {
+          if(typeof window.renderReports === 'function') window.renderReports();
+          if(typeof window.updateReportsInsights === 'function') window.updateReportsInsights();
+        }, 30);
+      }
+      return r;
+    };
+  }
+})();
+</script>
+<script>
+// === FINAL LIVE REPORTS & INSIGHTS (PAID / UNPAID SYNC) ===
+window.renderReports = function(){
+  try {
+    const ym = (typeof selectedBillMonth === 'string' && selectedBillMonth) ? selectedBillMonth : ((typeof todayISO === 'string' && todayISO) ? todayISO.slice(0,7) : new Date().toISOString().slice(0,7));
+    const activeCusts = Array.isArray(customers) ? customers : [];
+    const allEntries = Array.isArray(entries) ? entries : [];
+    const payMap = (payments && typeof payments === 'object' && !Array.isArray(payments)) ? payments : {};
+    const fmtMoney = (v) => typeof inr2 === 'function' ? inr2(v) : ('₹' + (Number(v) || 0).toFixed(2));
+    const fmtLit = (v) => (typeof num === 'function' ? num(v) : (Number(v) || 0).toFixed(1)) + ' L';
+
+    let totalMonthAmt = 0, totalMonthLit = 0, totalReceived = 0, totalPending = 0;
+    const rowsHtml = [];
+
+    activeCusts.forEach(c => {
+      const cEnt = allEntries.filter(e => String(e.cust) === String(c.id) && String(e.date || '').startsWith(ym));
+      const bufL = cEnt.reduce((s, e) => s + (Number(e.buf) || 0), 0);
+      const cowL = cEnt.reduce((s, e) => s + (Number(e.cow) || 0), 0);
+      const totL = bufL + cowL;
+      const amt = (typeof custSold === 'function')
+        ? Number(custSold(c.id, ym) || 0)
+        : cEnt.reduce((s, e) => s + (typeof entryAmount === 'function' ? entryAmount(e) : 0), 0);
+
+      const paidRaw = Number(payMap[c.id] || payMap[String(c.id)] || 0);
+      const due = (typeof custDue === 'function')
+        ? Math.max(0, Number(custDue(c.id, ym) || 0))
+        : Math.max(0, amt - paidRaw);
+      const paidForMonth = paidRaw > 0 ? (amt > 0 ? Math.min(amt, paidRaw) : paidRaw) : 0;
+
+      totalMonthAmt += amt;
+      totalMonthLit += totL;
+      totalReceived += paidForMonth;
+      totalPending += due;
+
+      if(totL > 0 || amt > 0 || paidRaw > 0){
+        rowsHtml.push(`
+          <div class="py-2.5 flex items-center justify-between text-[12.5px]">
+            <div>
+              <div class="font-extrabold text-slate-800">${c.name || 'Customer'}</div>
+              <div class="text-[11px] text-slate-400">${fmtLit(totL)} • Bill ${fmtMoney(amt)}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-extrabold text-emerald-600">Paid: ${fmtMoney(paidForMonth)}</div>
+              <div class="text-[11px] font-bold ${due > 0 ? 'text-orange-500' : 'text-slate-400'}">${due > 0 ? 'Due: ' + fmtMoney(due) : 'Settled ✓'}</div>
+            </div>
+          </div>
+        `);
+      }
+    });
+
+    const elMonth = document.getElementById('repMonth');
+    const elMonthL = document.getElementById('repMonthL');
+    const elPaid = document.getElementById('repPaid');
+    const elDue = document.getElementById('repDue');
+    const elList = document.getElementById('reportList');
+
+    if(elMonth) elMonth.textContent = fmtMoney(totalMonthAmt);
+    if(elMonthL) elMonthL.textContent = fmtLit(totalMonthLit);
+    if(elPaid) elPaid.textContent = fmtMoney(totalReceived);
+    if(elDue) elDue.textContent = fmtMoney(totalPending);
+    if(elList) elList.innerHTML = rowsHtml.length ? rowsHtml.join('') : '<div class="text-[12px] text-slate-400 py-2">Is mahine ka koi record nahi hai.</div>';
+  } catch(err){ console.warn('renderReports error:', err); }
+};
+
+window.updateReportsInsights = window.renderReports;
+
+(function(){
+  const _origGo = window.go;
+  if(typeof _origGo === 'function'){
+    window.go = function(scr){
+      const r = _origGo.apply(this, arguments);
+      if(scr === 'reports') window.renderReports();
+      return r;
+    };
+  }
+  const _origPaid = window.receivePayment;
+  if(typeof _origPaid === 'function'){
+    window.receivePayment = function(){
+      const r = _origPaid.apply(this, arguments);
+      window.renderReports();
+      return r;
+    };
+  }
+  const _origUnpaid = window.markBillUnpaid;
+  if(typeof _origUnpaid === 'function'){
+    window.markBillUnpaid = function(){
+      const r = _origUnpaid.apply(this, arguments);
+      window.renderReports();
+      return r;
+    };
+  }
+  document.addEventListener('DOMContentLoaded', () => { setTimeout(() => window.renderReports(), 350); });
+})();
+</script>
+<script>
+// === LIVE SYNC CURRENT MONTH RECEIVED & PENDING ON DASHBOARD ===
+(function(){
+  const _origUpdateCards = window.updateMonthSalesCards;
+  window.updateMonthSalesCards = function(){
+    if(typeof _origUpdateCards === 'function') _origUpdateCards.apply(this, arguments);
+    try {
+      const now = new Date();
+      const curYM = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+      const activeCusts = Array.isArray(customers) ? customers : [];
+      const payMap = (payments && typeof payments === 'object' && !Array.isArray(payments)) ? payments : {};
+      let totRec = 0, totPen = 0;
+      activeCusts.forEach(c => {
+        const amt = (typeof custSold === 'function') ? Number(custSold(c.id, curYM) || 0) : 0;
+        const paidRaw = Number(payMap[c.id] || payMap[String(c.id)] || 0);
+        const due = (typeof custDue === 'function') ? Math.max(0, Number(custDue(c.id, curYM) || 0)) : Math.max(0, amt - paidRaw);
+        const paidForMonth = paidRaw > 0 ? (amt > 0 ? Math.min(amt, paidRaw) : paidRaw) : 0;
+        totRec += paidForMonth;
+        totPen += due;
+      });
+      const fmtM = (v) => typeof inr2 === 'function' ? inr2(v) : ('₹' + (Number(v) || 0).toFixed(2));
+      const elRec = document.getElementById('curMonthReceived');
+      const elPen = document.getElementById('curMonthPending');
+      if(elRec) elRec.textContent = fmtM(totRec);
+      if(elPen) elPen.textContent = fmtM(totPen);
+    } catch(e){}
+  };
+
+  const _origGoDash = window.go;
+  if(typeof _origGoDash === 'function'){
+    window.go = function(scr){
+      const r = _origGoDash.apply(this, arguments);
+      if(scr === 'dashboard' && typeof window.updateMonthSalesCards === 'function') window.updateMonthSalesCards();
+      return r;
+    };
+  }
+  const _origPaidDash = window.receivePayment;
+  if(typeof _origPaidDash === 'function'){
+    window.receivePayment = function(){
+      const r = _origPaidDash.apply(this, arguments);
+      if(typeof window.updateMonthSalesCards === 'function') window.updateMonthSalesCards();
+      return r;
+    };
+  }
+  const _origUnpaidDash = window.markBillUnpaid;
+  if(typeof _origUnpaidDash === 'function'){
+    window.markBillUnpaid = function(){
+      const r = _origUnpaidDash.apply(this, arguments);
+      if(typeof window.updateMonthSalesCards === 'function') window.updateMonthSalesCards();
+      return r;
+    };
+  }
+  document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if(typeof window.updateMonthSalesCards === 'function') window.updateMonthSalesCards(); }, 450); });
+})();
+</script>
+<script>
+// === UPGRADED MONTHLY PDF / PRINT REPORT WITH RECEIVED, PENDING & TOTAL ROW ===
+window.shareMonthlyReportPdf = async function(){
+  try {
+    const c = window._lastMonthlyReportCanvas;
+    const ym = window._lastMonthlyReportYM || 'Report';
+    if(!c) return;
+    if(typeof canvasToPdfBase64 === 'function' && typeof sendPdfBlobToWhatsApp === 'function'){
+      const pdfB64 = canvasToPdfBase64(c);
+      await sendPdfBlobToWhatsApp(pdfB64, 'MilkBook_Monthly_Report_' + ym + '.pdf', 'Monthly Report (' + ym + ')', '');
+      return;
+    }
+    c.toBlob(async (blob) => {
+      if(blob && navigator.share){
+        const file = new File([blob], 'MilkBook_Report_' + ym + '.png', { type: 'image/png' });
+        await navigator.share({ files: [file], title: 'Monthly Report ' + ym });
+      }
+    });
+  } catch(e){ if(typeof toast === 'function') toast('Share error: ' + e.message); }
+};
+window.printMonthlyReport = function(){
+  try {
+    const ym = (typeof selectedBillMonth === 'string' && selectedBillMonth) ? selectedBillMonth : ((typeof todayISO === 'string' && todayISO) ? todayISO.slice(0,7) : new Date().toISOString().slice(0,7));
+    const activeCusts = Array.isArray(customers) ? customers : [];
+    const allEntries = Array.isArray(entries) ? entries : [];
+    const payMap = (payments && typeof payments === 'object' && !Array.isArray(payments)) ? payments : {};
+    const sym = (typeof getAppCurrency === 'function') ? getAppCurrency() : '₹';
+    const dName = (typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.name) ? dairyInfo.name : 'MilkBook';
+
+    let monthAmount = 0, monthLiters = 0, received = 0, pending = 0;
+    const custRows = [];
+
+    activeCusts.forEach(c => {
+      const cEnt = allEntries.filter(e => String(e.cust) === String(c.id) && String(e.date || '').startsWith(ym));
+      const totL = cEnt.reduce((s, e) => s + (Number(e.buf) || 0) + (Number(e.cow) || 0), 0);
+      const amount = (typeof custSold === 'function') ? Number(custSold(c.id, ym) || 0) : 0;
+      const paidRaw = Number(payMap[c.id] || payMap[String(c.id)] || 0);
+      const due = (typeof custDue === 'function') ? Math.max(0, Number(custDue(c.id, ym) || 0)) : Math.max(0, amount - paidRaw);
+      const paid = paidRaw > 0 ? (amount > 0 ? Math.min(amount, paidRaw) : paidRaw) : 0;
+
+      if(totL > 0 || amount > 0 || paid > 0){
+        monthAmount += amount;
+        monthLiters += totL;
+        received += paid;
+        pending += due;
+        custRows.push({ name: c.name || 'Customer', totalL: totL, amount, paid, due });
+      }
+    });
+
+    const rowH = 38;
+    const height = Math.max(540, 355 + (custRows.length + 2) * rowH);
+    const width = 760;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    // Header
+    ctx.fillStyle = '#1266e8';
+    ctx.fillRect(0, 0, width, 110);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(dName + ' - Monthly Report', 32, 48);
+    ctx.font = '15px sans-serif';
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText('Period: ' + ym + '   |   Generated: ' + new Date().toLocaleDateString('en-IN'), 32, 80);
+
+    // Summary Boxes
+    const boxes = [
+      { label: 'TOTAL BILL', val: sym + Math.round(monthAmount) + ' (' + monthLiters.toFixed(1) + ' L)', bg: '#eff6ff', fg: '#1d4ed8' },
+      { label: 'RECEIVED', val: sym + Math.round(received), bg: '#f0fdf4', fg: '#15803d' },
+      { label: 'PENDING DUE', val: sym + Math.round(pending), bg: '#fff7ed', fg: '#c2410c' }
+    ];
+    boxes.forEach((b, i) => {
+      const bx = 32 + i * 238;
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(bx, 130, 222, 74);
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(b.label, bx + 14, 154);
+      ctx.fillStyle = b.fg;
+      ctx.font = 'bold 19px sans-serif';
+      ctx.fillText(b.val, bx + 14, 184);
+    });
+
+    // Table Header
+    let y = 236;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(32, y, width - 64, 38);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13.5px sans-serif';
+    ctx.fillText('Customer', 44, y + 24);
+    ctx.fillText('Milk (L)', 295, y + 24);
+    ctx.fillText('Total Bill', 405, y + 24);
+    ctx.fillText('Received', 520, y + 24);
+    ctx.fillText('Pending Due', 625, y + 24);
+
+    y += 38;
+    custRows.forEach((r, idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#f8fafc' : '#ffffff';
+      ctx.fillRect(32, y, width - 64, rowH);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '14px sans-serif';
+      ctx.fillText(String(r.name).slice(0, 24), 44, y + 24);
+      ctx.fillText(r.totalL.toFixed(1) + ' L', 295, y + 24);
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(sym + Math.round(r.amount), 405, y + 24);
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(sym + Math.round(r.paid), 520, y + 24);
+      ctx.fillStyle = r.due > 0 ? '#c2410c' : '#64748b';
+      ctx.fillText(sym + Math.round(r.due), 625, y + 24);
+      y += rowH;
+    });
+
+    // Grand Total Footer Row
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(32, y + 4, width - 64, 40);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 14.5px sans-serif';
+    ctx.fillText('GRAND TOTAL', 44, y + 29);
+    ctx.fillText(monthLiters.toFixed(1) + ' L', 295, y + 29);
+    ctx.fillText(sym + Math.round(monthAmount), 405, y + 29);
+    ctx.fillStyle = '#15803d';
+    ctx.fillText(sym + Math.round(received), 520, y + 29);
+    ctx.fillStyle = '#c2410c';
+    ctx.fillText(sym + Math.round(pending), 625, y + 29);
+
+    const dataUrl = canvas.toDataURL('image/png');
+    window._lastMonthlyReportCanvas = canvas;
+    window._lastMonthlyReportYM = ym;
+
+    let overlay = document.getElementById('printPreviewOverlay');
+    if(!overlay){
+      overlay = document.createElement('div');
+      overlay.id = 'printPreviewOverlay';
+      overlay.className = 'fixed inset-0 z-[1400] bg-slate-100 flex flex-col';
+      document.body.appendChild(overlay);
+    }
+    overlay.classList.remove('hidden');
+    overlay.innerHTML = `
+      <div class="bg-slate-900 text-white px-3 py-3 flex items-center justify-between gap-2 shadow-lg shrink-0">
+        <button onclick="document.getElementById('printPreviewOverlay').classList.add('hidden')" class="bg-slate-700 text-white font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-left"></i> Back
+        </button>
+        <div class="font-extrabold text-[13px] truncate">Monthly Report (${ym})</div>
+        <button onclick="shareMonthlyReportPdf()" class="bg-[#22c55e] text-white font-bold text-[12px] px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-md">
+          <i class="fa-solid fa-share-nodes"></i> Share / PDF
+        </button>
+      </div>
+      <div class="flex-1 overflow-auto p-3 flex justify-center items-start">
+        <img src="${dataUrl}" class="w-full max-w-[680px] rounded-2xl shadow-xl border border-slate-200 bg-white" />
+      </div>
+    `;
+  } catch(err){ console.warn('printMonthlyReport error:', err); }
+};
+</script>
+<script>
+// === CLOSE BILL DIALOG ON OUTSIDE TAP ===
+(function(){
+  function attachOutsideClose(){
+    const dlg = document.getElementById('billDlg');
+    if(!dlg || dlg._outsideCloseAttached) return;
+    dlg._outsideCloseAttached = true;
+    dlg.addEventListener('click', function(e){
+      const rect = dlg.getBoundingClientRect();
+      const clickedOutside = e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+      if(e.target === dlg || clickedOutside){
+        dlg.close();
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', attachOutsideClose);
+  setTimeout(attachOutsideClose, 400);
+})();
+</script>
+<script>
+// === FORCE ADD BOTTOM CLOSE / EXIT BUTTON & OUTSIDE TAP CLOSE ON #billDlg ===
+(function(){
+  function enhanceBillDialog(){
+    const dlg = document.getElementById('billDlg');
+    if(!dlg) return;
+
+    // 1. Add bottom Close / Exit button right below the 3-button action bar
+    const toggleBtn = document.getElementById('btnBillPaidToggle');
+    if(toggleBtn && toggleBtn.parentElement && !document.getElementById('btnBillBottomExit')){
+      const wrap = document.createElement('div');
+      wrap.className = 'pt-2';
+      wrap.innerHTML = `<button id="btnBillBottomExit" type="button" onclick="document.getElementById('billDlg')?.close()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-[12.5px] flex items-center justify-center gap-1.5 border border-slate-200 active:scale-[.98] transition"><i class="fa-solid fa-xmark"></i> Close / Exit</button>`;
+      toggleBtn.parentElement.insertAdjacentElement('afterend', wrap);
+    }
+
+    // 2. Close dialog when tapping anywhere outside the dialog card
+    if(!dlg._outsideCloseAttached){
+      dlg._outsideCloseAttached = true;
+      dlg.addEventListener('click', function(e){
+        const rect = dlg.getBoundingClientRect();
+        const clickedOutside = e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+        if(e.target === dlg || clickedOutside){
+          dlg.close();
+        }
+      });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', enhanceBillDialog);
+  setTimeout(enhanceBillDialog, 300);
+})();
+</script>
+</body></html>
