@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
@@ -4265,54 +4265,32 @@ function getAllPaymentsArray(){
 
 function getMonthlyReportSummary(ym){
   const targetYM = ym || (typeof todayISO === 'string' && todayISO ? todayISO.slice(0,7) : new Date().toISOString().slice(0,7));
-  const allEntries = getAllEntriesArray().filter(e => e && typeof e.date === 'string' && e.date.startsWith(targetYM));
-  const allPayments = getAllPaymentsArray().filter(p => {
-    if(!p) return false;
-    const pYm = p.ym || p.month || (typeof p.date === 'string' ? p.date.slice(0,7) : '');
-    return pYm === targetYM;
+  const activeCusts = Array.isArray(customers) ? customers : [];
+  let monthAmount = 0, monthLiters = 0, received = 0, pending = 0;
+
+  const custRows = activeCusts.map(c => {
+    const cEntries = (Array.isArray(entries) ? entries : []).filter(e => String(e.cust) === String(c.id) && String(e.date || '').startsWith(targetYM));
+    const bufL = cEntries.reduce((s,e) => s + (Number(e.buf) || 0), 0);
+    const cowL = cEntries.reduce((s,e) => s + (Number(e.cow) || 0), 0);
+    const totalL = bufL + cowL;
+    const amount = typeof custSold === 'function'
+      ? Number(custSold(c.id, targetYM) || 0)
+      : cEntries.reduce((s,e) => s + (typeof entryAmount === 'function' ? entryAmount(e) : 0), 0);
+    const paid = Number((payments && payments[c.id]) || 0);
+    const due = typeof custDue === 'function'
+      ? Math.max(0, Number(custDue(c.id, targetYM) || 0))
+      : Math.max(0, amount - paid);
+
+    monthAmount += amount;
+    monthLiters += totalL;
+    received += Math.min(amount, paid);
+    pending += due;
+
+    return { id: c.id, name: c.name || '', phone: c.phone || '', bufL, cowL, totalL, amount, paid, due };
   });
-
-  const t = typeof totalsFor === 'function' ? totalsFor(allEntries) : {
-    t: allEntries.reduce((s,e)=>s+(Number(e.buf)||0)+(Number(e.cow)||0),0),
-    a: allEntries.reduce((s,e)=>s+(Number(e.amount)||Number(e.total)||0),0),
-    b: allEntries.reduce((s,e)=>s+(Number(e.buf)||0),0),
-    c: allEntries.reduce((s,e)=>s+(Number(e.cow)||0),0),
-    ex: 0
-  };
-
-  const monthAmount = Number(t.a || 0);
-  const monthLiters = Number(t.t || 0);
-  const received = allPayments.reduce((s,p)=>s+(Number(p.amount)||Number(p.amt)||0),0);
-  const pending = Math.max(0, monthAmount - received);
-
-  const custRows = (Array.isArray(customers) ? customers : []).map(c => {
-    const cEntries = allEntries.filter(e => String(e.cust) === String(c.id));
-    const ct = typeof totalsFor === 'function' ? totalsFor(cEntries) : {
-      t: cEntries.reduce((s,e)=>s+(Number(e.buf)||0)+(Number(e.cow)||0),0),
-      a: cEntries.reduce((s,e)=>s+(Number(e.amount)||Number(e.total)||0),0),
-      b: cEntries.reduce((s,e)=>s+(Number(e.buf)||0),0),
-      c: cEntries.reduce((s,e)=>s+(Number(e.cow)||0),0)
-    };
-    const cPaid = allPayments
-      .filter(p => String(p.cust || p.custId) === String(c.id))
-      .reduce((s,p)=>s+(Number(p.amount)||Number(p.amt)||0),0);
-    const cDue = Math.max(0, Number(ct.a || 0) - cPaid);
-    return {
-      id: c.id,
-      name: c.name || 'Customer',
-      phone: c.phone || '',
-      bufL: Number(ct.b || 0),
-      cowL: Number(ct.c || 0),
-      totalL: Number(ct.t || 0),
-      amount: Number(ct.a || 0),
-      paid: cPaid,
-      due: cDue
-    };
-  }).filter(r => r.totalL > 0 || r.amount > 0 || r.paid > 0);
 
   return { ym: targetYM, monthAmount, monthLiters, received, pending, custRows };
 }
-
 function updateReportsInsights(){
   const repMonthEl = document.getElementById('repMonth');
   const repMonthLEl = document.getElementById('repMonthL');
@@ -5428,8 +5406,159 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 })();
 </script>
 
+<script>
+// === PERMANENT STORAGE BACKUP & AUTO-HIDE SETUP POPUP ===
+(function initPermanentDairyBackup(){
+  const BACKUP_KEY = 'dkh_permanent_backup_v1';
+
+  function getNativePrefs(){
+    try {
+      const cap = window.Capacitor;
+      return (cap && cap.Plugins && cap.Plugins.Preferences) ? cap.Plugins.Preferences : null;
+    } catch(e){ return null; }
+  }
+
+  function hideSetupIfDataExists(){
+    try {
+      if(typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.name){
+        const ov = document.getElementById('setupOverlay');
+        if(ov && !ov.classList.contains('hidden')){
+          ov.classList.add('hidden');
+        }
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      }
+    } catch(e){}
+  }
+
+  // Wrap persistData() to mirror data into Android Native SharedPreferences
+  const _origPersistData = window.persistData;
+  window.persistData = function(){
+    if(typeof _origPersistData === 'function') _origPersistData();
+    hideSetupIfDataExists();
+    try {
+      const raw = localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'dudh_ka_hisab_v3');
+      const prefs = getNativePrefs();
+      if(raw && prefs && typeof prefs.set === 'function'){
+        prefs.set({ key: BACKUP_KEY, value: raw }).catch(()=>{});
+      }
+    } catch(e){}
+  };
+
+  // Wrap pullFromFirestore() so restored dairyInfo immediately closes setupOverlay
+  const _origPullFirestore = window.pullFromFirestore;
+  if(typeof _origPullFirestore === 'function'){
+    window.pullFromFirestore = async function(){
+      const res = await _origPullFirestore.apply(this, arguments);
+      hideSetupIfDataExists();
+      if(typeof persistData === 'function') persistData();
+      return res;
+    };
+  }
+
+  // On app launch, if localStorage was cleared by Android after a few days, restore from Native Preferences
+  window.addEventListener('DOMContentLoaded', async function(){
+    try {
+      const sKey = typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'dudh_ka_hisab_v3';
+      const currentRaw = localStorage.getItem(sKey);
+      const parsed = currentRaw ? JSON.parse(currentRaw) : null;
+      const missingDairy = !parsed || !parsed.dairyInfo || !parsed.dairyInfo.name;
+
+      if(missingDairy){
+        const prefs = getNativePrefs();
+        if(prefs && typeof prefs.get === 'function'){
+          const saved = await prefs.get({ key: BACKUP_KEY });
+          if(saved && saved.value){
+            localStorage.setItem(sKey, saved.value);
+            if(typeof loadData === 'function') loadData();
+            hideSetupIfDataExists();
+            if(typeof renderDashboard === 'function') renderDashboard();
+            if(typeof renderCustomers === 'function') renderCustomers();
+          }
+        }
+      } else {
+        hideSetupIfDataExists();
+      }
+    } catch(e){}
+  });
+
+  window.dkhNativeBackupReady = true;
+})();
+</script>
+<script>
+// === REQUEST CONTACTS PERMISSION ON APP LAUNCH ===
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.dkhEarlyContactsPermAsked) return;
+  window.dkhEarlyContactsPermAsked = true;
+  setTimeout(async function(){
+    try {
+      const cap = window.Capacitor;
+      const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
+      if(!ContactsPlugin) return;
+      let perm = await ContactsPlugin.checkPermissions();
+      if(perm.contacts !== 'granted'){
+        perm = await ContactsPlugin.requestPermissions();
+      }
+      if(perm.contacts === 'granted' && typeof ensurePhoneContactsLoaded === 'function'){
+        ensurePhoneContactsLoaded(false);
+      }
+    } catch(e){}
+  }, 800);
+});
+</script>
+<script>
+// === AUTO-PULL & REFRESH UI WHEN USER IS ALREADY LOGGED IN ===
+window.dkhAutoPullOnResume = true;
+async function syncAndRefreshAllScreens(){
+  try {
+    if(typeof currentUser !== 'undefined' && currentUser && typeof pullFromFirestore === 'function'){
+      await pullFromFirestore();
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+    }
+  } catch(e){ console.warn('Auto pull refresh error:', e); }
+}
+
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible'){
+    syncAndRefreshAllScreens();
+  }
+});
+
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(syncAndRefreshAllScreens, 1200);
+});
+</script>
+<script>
+// === SYNC REPORTS & INSIGHTS WHEN BILL IS MARKED PAID ===
+window.dkhReportsPaidSyncHook = true;
+const _origTogglePaid = window.toggleBillPaidStatus;
+if(typeof _origTogglePaid === 'function'){
+  window.toggleBillPaidStatus = function(){
+    const r = _origTogglePaid.apply(this, arguments);
+    if(typeof updateReportsInsights === 'function') updateReportsInsights();
+    if(typeof renderReports === 'function') renderReports();
+    return r;
+  };
+}
+const _origReceivePay = window.receivePayment;
+if(typeof _origReceivePay === 'function'){
+  window.receivePayment = function(){
+    const r = _origReceivePay.apply(this, arguments);
+    if(typeof updateReportsInsights === 'function') updateReportsInsights();
+    if(typeof renderReports === 'function') renderReports();
+    return r;
+  };
+}
+</script>
 </body>
 </html>
+
+
+
+
 
 
 
