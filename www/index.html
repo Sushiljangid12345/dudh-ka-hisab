@@ -1409,15 +1409,20 @@ async function pushToFirestore(showToastMsg){
   if(!window._cloudPullCompleted && !hasAnyData){
     return; // Never overwrite cloud backup with empty state before initial pull
   }
+  const _t0 = performance.now();
   try{
     await fbDb.collection('users').doc(currentUser.uid).set({
       email: (currentUser.email || '').toLowerCase(),
       updatedAt: Date.now(),
       data: state
     }, { merge: true });
+    const _sec = ((performance.now() - _t0) / 1000).toFixed(1);
     const badge = $('cloudSyncBadge');
     if(badge){ badge.textContent = 'Synced ✓'; badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0'; }
-    if(showToastMsg) toast('Google Cloud par data sync ho gaya ✓');
+    if(showToastMsg){
+      const _isEn = localStorage.getItem('dkh_lang') === 'en';
+      toast(_isEn ? `Synced to Google Cloud in ${_sec}s ✓` : `Google Cloud par ${_sec}s me sync ho gaya ✓`);
+    }
   } catch(e){
     console.warn('Cloud push error:', e);
     const badge = $('cloudSyncBadge');
