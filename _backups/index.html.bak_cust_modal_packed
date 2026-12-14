@@ -420,26 +420,122 @@ window.getActiveVaultKey = function(){
   </section>
 
   <!-- ===== SCREEN: DASHBOARD (PACKED) ===== -->
-  <section id="scr-dashboard-packed" class="screen px-3.5 pt-3.5 space-y-3.5">
+  <section id="scr-dashboard-packed" class="screen px-3.5 pt-3.5 pb-24 space-y-3.5">
     <div class="grid grid-cols-2 gap-2.5">
-      <button onclick="go('billing')" class="bg-orange-50 rounded-2xl p-3 text-left shadow-sm border border-orange-100 flex items-center gap-2.5"><span class="w-11 h-11 shrink-0 bg-orange-500 text-white rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></span><span><span class="block text-[12.5px] font-extrabold text-orange-600">Pending Bill</span><span class="block text-[10.5px] text-orange-400">Customer Wise Due</span></span><i class="fa-solid fa-chevron-right text-orange-300 ml-auto text-xs"></i></button>
-      <button onclick="go('customers')" class="bg-blue-50 rounded-2xl p-3 text-left shadow-sm border border-blue-100 flex items-center gap-2.5"><span class="w-11 h-11 shrink-0 bg-blue-600 text-white rounded-xl flex items-center justify-center text-lg"><i class="fa-regular fa-clipboard"></i></span><span><span class="block text-[12.5px] font-extrabold text-blue-700">Customers</span><span class="block text-[10.5px] text-blue-400" id="pendingDate">Today</span></span><i class="fa-solid fa-chevron-right text-blue-300 ml-auto text-xs"></i></button>
+      <button onclick="go('billing')" class="bg-orange-50 rounded-2xl p-3 text-left shadow-sm border border-orange-100 flex items-center gap-2.5 active:scale-[.98]"><span class="w-10 h-10 shrink-0 bg-orange-500 text-white rounded-xl flex items-center justify-center text-base"><i class="fa-solid fa-clipboard-list"></i></span><span><span class="block text-[12.5px] font-extrabold text-orange-600">Pending Bill</span><span class="block text-[10.5px] text-orange-400">Customer Due</span></span><i class="fa-solid fa-chevron-right text-orange-300 ml-auto text-xs"></i></button>
+      <button onclick="go('customers')" class="bg-blue-50 rounded-2xl p-3 text-left shadow-sm border border-blue-100 flex items-center gap-2.5 active:scale-[.98]"><span class="w-10 h-10 shrink-0 bg-blue-600 text-white rounded-xl flex items-center justify-center text-base"><i class="fa-solid fa-users"></i></span><span><span class="block text-[12.5px] font-extrabold text-blue-700">Customers</span><span class="block text-[10.5px] text-blue-400" id="pendingDate">Manage List</span></span><i class="fa-solid fa-chevron-right text-blue-300 ml-auto text-xs"></i></button>
     </div>
 
+    <!-- Date Toggle & Summary Cards -->
     <div>
-      <div class="flex items-center justify-between"><div><div class="font-extrabold text-[15px] text-slate-800">Today's Overview</div><div class="text-[11px] text-slate-400" id="todayLbl4"></div></div><button class="bg-white border border-slate-200 rounded-full px-3 py-1.5 text-[12px] font-bold text-blue-600 flex items-center gap-1.5 shadow-sm"><i class="fa-regular fa-calendar"></i> Today <i class="fa-solid fa-chevron-down text-[9px]"></i></button></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-[15px] text-slate-800" id="pkOverviewTitle">Today's Packet Sales</div>
+          <div class="text-[11px] text-slate-400" id="todayLbl4"></div>
+        </div>
+        <button type="button" onclick="cycleDay()" class="bg-white border border-slate-200 rounded-full px-3 py-1.5 text-[12px] font-bold text-blue-600 flex items-center gap-1.5 shadow-sm active:scale-95">
+          <i class="fa-regular fa-calendar"></i> <span id="pkDayChip">Today</span> <i class="fa-solid fa-repeat text-[9px]"></i>
+        </button>
+      </div>
       <div class="grid grid-cols-2 gap-2.5 mt-2.5">
-        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100"><div class="text-[11px] font-semibold text-slate-400">📦 Total Qty</div><div class="text-[24px] font-black mt-1" id="pkQty">0</div><div class="text-[10.5px] text-slate-400">Total Packets</div></div>
-        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100"><div class="text-[11px] font-semibold text-slate-400">Grand Total</div><div class="text-[24px] font-black mt-1" id="pkAmt">₹0.00</div><div class="text-[10.5px] text-slate-400">Total Sales</div></div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+          <div class="text-[11px] font-semibold text-slate-400">📦 Packets Sold</div>
+          <div class="text-[24px] font-black text-slate-800 mt-1" id="pkQty">0</div>
+          <div class="text-[10.5px] text-slate-400" id="pkAllTimeSub">All-time: 0 pkts</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+          <div class="text-[11px] font-semibold text-slate-400">💰 Sales Amount</div>
+          <div class="text-[24px] font-black text-emerald-600 mt-1" id="pkAmt">₹0</div>
+          <div class="text-[10.5px] text-slate-400" id="pkAllAmtSub">All-time: ₹0</div>
+        </div>
       </div>
     </div>
 
+    <!-- 1-Tap Quick Packet Sale Card -->
+    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-blue-100 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="font-extrabold text-[13.5px] text-slate-800"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Quick Packet Entry</div>
+        <button type="button" onclick="openNewVariantModal()" class="text-[11.5px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full active:scale-95">+ Add Variant</button>
+      </div>
+
+      <!-- Variant Preset Chips -->
+      <div id="pkQuickChips" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+
+      <!-- Customer + Shift Row -->
+      <div class="grid grid-cols-3 gap-2">
+        <select id="pkQuickCust" class="col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[12.5px] font-bold text-slate-700 outline-none">
+          <option value="">Walk-in / Cash Sale</option>
+        </select>
+        <div class="grid grid-cols-2 bg-slate-100 rounded-xl p-0.5">
+          <button type="button" id="pkShiftAM" onclick="setPkQuickShift('AM')" class="rounded-lg text-[11px] font-extrabold bg-blue-600 text-white py-1.5">AM</button>
+          <button type="button" id="pkShiftPM" onclick="setPkQuickShift('PM')" class="rounded-lg text-[11px] font-extrabold text-slate-600 py-1.5">PM</button>
+        </div>
+      </div>
+
+      <!-- +/- Quantity Counter & Live Total -->
+      <div class="flex items-center justify-between bg-slate-50 rounded-xl p-2 border border-slate-200/80">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepPkQuickQty(-1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 font-black text-lg flex items-center justify-center shadow-sm active:scale-90">−</button>
+          <input type="number" id="pkQuickQtyInput" value="1" min="1" oninput="updatePkQuickTotal()" class="w-12 text-center bg-transparent font-black text-[17px] text-slate-800 outline-none"/>
+          <button type="button" onclick="stepPkQuickQty(1)" class="w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-lg flex items-center justify-center shadow-sm active:scale-90">+</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="setPkQuickQty(2)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 active:scale-95">2</button>
+          <button type="button" onclick="setPkQuickQty(5)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 active:scale-95">5</button>
+          <button type="button" onclick="setPkQuickQty(10)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 active:scale-95">10</button>
+        </div>
+        <div class="text-right pr-1">
+          <div class="text-[10px] font-semibold text-slate-400">Total</div>
+          <div id="pkQuickTotalLbl" class="text-[15px] font-black text-blue-700">₹0</div>
+        </div>
+      </div>
+
+      <button type="button" onclick="saveQuickPacketSale()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 active:scale-[.99]">
+        <i class="fa-solid fa-check-circle"></i> Save Packet Entry
+      </button>
+    </div>
+
+    <!-- Variant Breakdown -->
     <div>
-      <div class="font-extrabold text-[14px] text-slate-800 mb-2">Milk Sales (By Variant)</div>
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-extrabold text-[14px] text-slate-800">Sales By Variant</div>
+        <span class="text-[11px] text-slate-400">Tap variant to select</span>
+      </div>
       <div id="variantList" class="space-y-2"></div>
-      <button onclick="go('customers')" class="w-full mt-2.5 bg-blue-600 text-white font-bold text-[13px] py-3 rounded-2xl shadow-md shadow-blue-600/25 active:scale-[.99]"><i class="fa-solid fa-bottle-water mr-1.5"></i> Manage Customers &amp; Sales</button>
+    </div>
+
+    <!-- Day's Packet Entries List -->
+    <div>
+      <div class="font-extrabold text-[14px] text-slate-800 mb-2">Packet Entries (<span id="pkEntriesDateTag">Today</span>)</div>
+      <div id="pkRecentList" class="space-y-2"></div>
     </div>
   </section>
+
+  <!-- Modal: Add / Edit Custom Packet Variant -->
+  <dialog id="pkVariantDlg" class="rounded-3xl p-0 w-[92%] max-w-sm border-0 shadow-2xl backdrop:bg-slate-900/50">
+    <div class="p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="font-extrabold text-[15px] text-slate-800" id="pkVarDlgTitle">Add Packet Variant</div>
+        <button type="button" onclick="document.getElementById('pkVariantDlg').close()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="pkVarEditId" value=""/>
+      <div>
+        <label class="text-[11px] font-bold text-slate-500">Packet Name (e.g. Amul Gold / Saras)</label>
+        <input id="pkVarName" placeholder="Amul Gold 500ml" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[13px] font-bold outline-none"/>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Pack Size</label>
+          <input id="pkVarSize" placeholder="500 ml" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[13px] font-bold outline-none"/>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Price per Packet (₹)</label>
+          <input id="pkVarPrice" type="number" step="0.5" placeholder="34" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[13px] font-bold outline-none"/>
+        </div>
+      </div>
+      <button type="button" onclick="saveCustomVariant()" class="w-full bg-blue-600 text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow-md">Save Variant</button>
+    </div>
+  </dialog>
 
   
 <!-- ===== SCREEN: ADD ENTRY (ALL CUSTOMERS AT ONCE) ===== -->
@@ -649,63 +745,90 @@ window.getActiveVaultKey = function(){
           <i class="fa-brands fa-google text-blue-600"></i> Login with Gmail to Sync Data
         </button>
       </div>
-      <div id="cloudLoggedInBtns" class="hidden grid grid-cols-2 gap-2">
-        <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync Now</button>
-        <button onclick="signOutGoogle()" class="border border-slate-200 text-slate-600 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-right-from-bracket mr-1"></i> Logout</button>
+      <div id="cloudLoggedInBtns" class="hidden grid grid-cols-3 gap-2">
+        <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync</button>
+        <button onclick="manualCloudRestore()" class="bg-emerald-50 text-emerald-700 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-down mr-1"></i> Restore</button>
+        <button onclick="signOutGoogle()" class="border border-slate-200 text-slate-600 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-right-from-bracket mr-1"></i> Logout</button>
       </div>
     </div>
 
-    <!-- Daily Reminders & Notifications Card -->
-    <div id="notifSettingsCard" class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="font-extrabold text-[14px] text-slate-800 flex items-center gap-1.5">
-            <i class="fa-solid fa-bell text-amber-500"></i> <span id="notifCardTitle">Daily Reminders &amp; Alerts</span>
+    <!-- Daily Reminders & Notifications Compact Trigger Card -->
+    <button type="button" id="notifSettingsCard" onclick="openNotifRemindersModal()" class="w-full bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 flex items-center justify-between text-left active:scale-[0.99] transition">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-bell"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="font-extrabold text-[14px] text-slate-800" id="notifCardTitle">Daily Reminders &amp; Alerts</div>
+          <div class="text-[11.5px] text-slate-400 truncate mt-0.5" id="notifSummarySub">Tap to set Morning, Evening &amp; Billing alerts</div>
+        </div>
+      </div>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs shrink-0 ml-2"></i>
+    </button>
+
+    <!-- Popup Dialog for Daily Reminders & Alerts -->
+    <dialog id="notifRemindersDlg" class="rounded-3xl p-0 w-[92vw] max-w-[390px] shadow-2xl border-0 backdrop:bg-slate-900/50">
+      <div class="p-5 space-y-3.5 bg-white">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-bell"></i></span>
+            <div>
+              <div class="font-extrabold text-[15px] text-slate-800">Daily Reminders &amp; Alerts</div>
+              <div class="text-[11px] text-slate-400">Auto-saves on every change</div>
+            </div>
           </div>
-          <div class="text-[11.5px] text-slate-400 mt-0.5" id="notifCardSub">Never miss morning/evening milk entries</div>
+          <button type="button" onclick="document.getElementById('notifRemindersDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
-        <button type="button" onclick="sendTestMilkNotification()" class="bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[11px] px-2.5 py-1.5 rounded-xl active:scale-95">
-          <i class="fa-solid fa-paper-plane mr-1"></i>Test
-        </button>
+
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <!-- Morning Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifAmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifAmLbl">Morning Entry Reminder</span>
+                <span class="block text-[10.5px] text-slate-400">Daily AM milk alert</span>
+              </span>
+            </label>
+            <input type="time" id="notifAmTime" value="08:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-white">
+          </div>
+
+          <!-- Evening Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifPmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifPmLbl">Evening Entry Reminder</span>
+                <span class="block text-[10.5px] text-slate-400">Daily PM milk alert</span>
+              </span>
+            </label>
+            <input type="time" id="notifPmTime" value="20:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-white">
+          </div>
+
+          <!-- Monthly Billing Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifBillToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifBillLbl">Monthly Billing Alert (1st of Month)</span>
+                <span class="block text-[10.5px] text-slate-400">09:00 AM reminder to send WhatsApp bills</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="sendTestMilkNotification()" class="flex-1 bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[12px] py-2.5 rounded-xl active:scale-95">
+            <i class="fa-solid fa-paper-plane mr-1"></i> Test Alert
+          </button>
+          <button type="button" onclick="document.getElementById('notifRemindersDlg').close()" class="flex-1 bg-blue-600 text-white font-bold text-[12px] py-2.5 rounded-xl active:scale-95">
+            Done
+          </button>
+        </div>
       </div>
-
-      <div class="space-y-2.5 pt-1 border-t border-slate-100">
-        <!-- Morning Reminder -->
-        <div class="flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifAmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifAmLbl">Morning Entry Reminder</span>
-              <span class="block text-[10.5px] text-slate-400">Daily AM milk alert</span>
-            </span>
-          </label>
-          <input type="time" id="notifAmTime" value="08:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
-        </div>
-
-        <!-- Evening Reminder -->
-        <div class="flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifPmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifPmLbl">Evening Entry Reminder</span>
-              <span class="block text-[10.5px] text-slate-400">Daily PM milk alert</span>
-            </span>
-          </label>
-          <input type="time" id="notifPmTime" value="20:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
-        </div>
-
-        <!-- Monthly Billing Reminder -->
-        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-50">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifBillToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifBillLbl">Monthly Billing Alert (1st of Month)</span>
-              <span class="block text-[10.5px] text-slate-400">09:00 AM reminder to send WhatsApp bills</span>
-            </span>
-          </label>
-        </div>
-      </div>
-    </div>
+    </dialog>
 
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="flex items-center justify-between">
@@ -847,7 +970,7 @@ window.getActiveVaultKey = function(){
       <button id="bs-shift-pm" type="button" class="bs-shift-btn" onclick="setEntryShift('PM')"><i class="fa-solid fa-moon mr-1"></i> Evening</button>
     </div>
 
-    <div class="grid grid-cols-2 gap-2.5 my-3">
+    <div id="bs-loose-inputs" class="grid grid-cols-2 gap-2.5 my-3">
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
         <div class="flex justify-between items-center text-[11px] font-bold text-slate-500">
           <span>Buffalo (L)</span>
@@ -861,6 +984,22 @@ window.getActiveVaultKey = function(){
           <span>₹<span id="bs-cow-rate">0</span>/L</span>
         </div>
         <input id="bs-cow-qty" type="number" step="0.5" min="0" placeholder="0.0" oninput="calcEntryTotal()" class="w-full mt-1 p-2 rounded-xl border border-slate-200 bg-white font-extrabold text-[15px] text-slate-800"/>
+      </div>
+    </div>
+
+    <div id="bs-packed-inputs" class="hidden my-3 bg-slate-50 border border-blue-200 rounded-2xl p-3 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[11.5px] font-extrabold text-slate-700"><i class="fa-solid fa-bottle-water text-blue-600 mr-1"></i> Select Milk Packet</span>
+        <span id="bs-pk-rate-lbl" class="text-[11px] font-bold text-blue-600">₹0 / pkt</span>
+      </div>
+      <div id="bs-pk-chips" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar"></div>
+      <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2">
+        <span class="text-[12px] font-bold text-slate-600 pl-1">Packets Qty</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepSheetPkQty(-1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-black text-base flex items-center justify-center active:scale-90">−</button>
+          <input id="bs-pk-qty" type="number" min="0" step="1" value="1" oninput="calcEntryTotal()" class="w-14 text-center font-extrabold text-[16px] text-slate-800 bg-transparent outline-none"/>
+          <button type="button" onclick="stepSheetPkQty(1)" class="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-base flex items-center justify-center active:scale-90">+</button>
+        </div>
       </div>
     </div>
 
@@ -1254,7 +1393,7 @@ let generatedMonths = {};
 
 function getSerializableState(){
   return {
-    dairyInfo, customers, entries, packetSales, payments, paymentHistory, customerHolidays, generatedMonths, mode,
+    dairyInfo, customers, entries, packetSales, variants, payments, paymentHistory, customerHolidays, generatedMonths, mode,
     updatedAt: Date.now()
   };
 }
@@ -1265,6 +1404,7 @@ function applyStateObject(saved){
   if(Array.isArray(saved.customers)) customers = saved.customers;
   if(Array.isArray(saved.entries)) entries = saved.entries;
   if(Array.isArray(saved.packetSales)) packetSales = saved.packetSales;
+  if(Array.isArray(saved.variants) && saved.variants.length) variants = saved.variants;
   if(saved.payments && typeof saved.payments === 'object') payments = saved.payments;
   if(Array.isArray(saved.paymentHistory)) paymentHistory = saved.paymentHistory;
   if(Array.isArray(saved.customerHolidays)) customerHolidays = saved.customerHolidays;
@@ -1296,8 +1436,29 @@ function updateCloudUI(){
   const inBtns = $('cloudLoggedInBtns');
   if(!lbl) return;
 
-  if(currentUser){
-    lbl.textContent = currentUser.email || currentUser.displayName || 'Google Connected';
+  const mobSess = (function(){ try { return JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null'); } catch(e){ return null; } })();
+  const dairyPhone = (typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g, '').slice(-10) : '';
+  const isMobUser = Boolean((mobSess && (mobSess.mobile || mobSess.uid)) || (currentUser && (currentUser.isMobilePin || String(currentUser.uid || '').startsWith('mobile_') || String(currentUser.uid || '').startsWith('mob_'))));
+  const activeUser = mobSess || currentUser || (dairyPhone.length === 10 ? { mobile: dairyPhone } : null);
+
+  if(activeUser){
+    const uidStr = String(activeUser.uid || (currentUser && currentUser.uid) || '');
+    let rawPhone = String(activeUser.mobile || activeUser.phone || activeUser.phoneNumber || (currentUser && currentUser.phoneNumber) || '').replace(/\D/g, '').slice(-10);
+    if(rawPhone.length !== 10 && uidStr){
+      const d = uidStr.replace(/\D/g, '');
+      if(d.length >= 10) rawPhone = d.slice(-10);
+    }
+    if(rawPhone.length !== 10 && dairyPhone.length === 10){
+      rawPhone = dairyPhone;
+    }
+
+    if(isMobUser || (rawPhone.length === 10 && (!currentUser || !currentUser.email || String(currentUser.email).includes('Mobile PIN')))){
+      const showNum = rawPhone.length === 10 ? ('+91 ' + rawPhone) : 'Connected';
+      lbl.innerHTML = `<span class="inline-flex items-center gap-1.5 font-extrabold text-blue-700"><i class="fa-solid fa-mobile-screen-button text-[11px]"></i> Mobile Login: ${showNum}</span>`;
+    } else {
+      const mailTxt = (currentUser && currentUser.email) || activeUser.email || activeUser.displayName || 'Google Account';
+      lbl.innerHTML = `<span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-700"><i class="fa-brands fa-google text-[11px]"></i> Gmail Login: ${mailTxt}</span>`;
+    }
     badge.textContent = 'Synced ✓';
     badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0';
     outBtns.classList.add('hidden');
@@ -1416,11 +1577,11 @@ function skipGoogleLogin(){
       const _raw = localStorage.getItem(_vk);
       if(_raw){
         const _p = JSON.parse(_raw);
-        dairyInfo = _p.dairyInfo || null;
-        customers = Array.isArray(_p.customers) ? _p.customers : [];
-        entries = Array.isArray(_p.entries) ? _p.entries : [];
-        payments = Array.isArray(_p.payments) ? _p.payments : [];
-      } else {
+        if(_p.dairyInfo && _p.dairyInfo.name) dairyInfo = _p.dairyInfo;
+        if(Array.isArray(_p.customers) && _p.customers.length >= (customers ? customers.length : 0)) customers = _p.customers;
+        if(Array.isArray(_p.entries) && _p.entries.length >= (entries ? entries.length : 0)) entries = _p.entries;
+        if(_p.payments && typeof _p.payments === 'object') payments = _p.payments;
+      } else if((!customers || customers.length === 0) && (!entries || entries.length === 0) && (!dairyInfo || !dairyInfo.name)) {
         dairyInfo = null; customers = []; entries = []; payments = [];
         ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
         if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
@@ -1545,6 +1706,56 @@ function manualCloudSync(){
   if(!currentUser){ signInWithGoogle(); return; }
   pushToFirestore(true);
 }
+
+async function manualCloudRestore(){ if(typeof window.recoverFromNativeVault==='function') await window.recoverFromNativeVault(false);
+  if(!currentUser){ signInWithGoogle(); return; }
+  const isEn = localStorage.getItem('dkh_lang') === 'en';
+  toast(isEn ? 'Restoring data from cloud...' : 'Cloud se data restore ho raha hai...');
+  await pullFromFirestoreAndMerge();
+}
+
+// Auto-recover if offline vault (milkbook_data_v1) has newer entries than active vault
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(function(){
+    try {
+      const mobSess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      if((typeof currentUser === 'undefined' || !currentUser) && mobSess && mobSess.uid){
+        currentUser = mobSess;
+        if(typeof updateCloudUI === 'function') updateCloudUI();
+        if(typeof pullFromFirestoreAndMerge === 'function'){
+          pullFromFirestoreAndMerge().catch(()=>{});
+        }
+      }
+      const activeKey = window.getActiveVaultKey();
+      const activeRaw = localStorage.getItem(activeKey);
+      const activeObj = activeRaw ? JSON.parse(activeRaw) : null;
+      const activeUpdated = (activeObj && activeObj.updatedAt) ? Number(activeObj.updatedAt) : 0;
+
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(!k || k === activeKey) continue;
+        if(k === 'milkbook_data_v1' || k.startsWith('milkbook_vault_')){
+          const cand = JSON.parse(localStorage.getItem(k) || 'null');
+          if(!cand) continue;
+          const candUpdated = Number(cand.updatedAt || 0);
+          const candEntries = Array.isArray(cand.entries) ? cand.entries.length : 0;
+          const activeEntries = (activeObj && Array.isArray(activeObj.entries)) ? activeObj.entries.length : 0;
+          if((candUpdated > activeUpdated && candEntries >= activeEntries) || (activeEntries === 0 && candEntries > 0)){
+            if(typeof applyStateObject === 'function'){
+              applyStateObject(cand);
+              localStorage.setItem(activeKey, JSON.stringify(getSerializableState()));
+              if(typeof renderDashboard === 'function') renderDashboard();
+              if(typeof renderCustomers === 'function') renderCustomers();
+              if(typeof renderBilling === 'function') renderBilling();
+              if(typeof renderReports === 'function') renderReports();
+              if(currentUser && typeof pushToFirestore === 'function') pushToFirestore(false);
+            }
+          }
+        }
+      }
+    } catch(e){ console.warn('Vault auto-recover note:', e); }
+  }, 600);
+});
 
 function resetAllData(){
   if(!confirm('Kya aap saara data delete karke fresh dairy hisab shuru karna chahte hain?')) return;
@@ -1766,6 +1977,33 @@ let entryCow = '';
 let entryExtra = 0;
 let entryIsHoliday = false;
 
+window._bsPkVariantId = null;
+
+window.renderSheetPacketChips = function(){
+  const wrap = $('bs-pk-chips');
+  if(!wrap || !Array.isArray(variants) || !variants.length) return;
+  if(!window._bsPkVariantId || !variantById(window._bsPkVariantId)) window._bsPkVariantId = variants[0].id;
+  wrap.innerHTML = variants.map(v => {
+    const active = String(v.id) === String(window._bsPkVariantId);
+    return `<button type="button" onclick="selectSheetPkVariant('${v.id}')" class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11.5px] font-extrabold border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}">${v.name} (₹${v.price})</button>`;
+  }).join('');
+  const sv = variantById(window._bsPkVariantId);
+  if($('bs-pk-rate-lbl') && sv) $('bs-pk-rate-lbl').textContent = `₹${sv.price} / pkt (${sv.size || ''})`;
+};
+
+window.selectSheetPkVariant = function(vid){
+  window._bsPkVariantId = vid;
+  window.renderSheetPacketChips();
+  calcEntryTotal();
+};
+
+window.stepSheetPkQty = function(delta){
+  const inp = $('bs-pk-qty');
+  if(!inp) return;
+  inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + delta);
+  calcEntryTotal();
+};
+
 function openAddEntrySheet(custId, preferredShift){
   activeEntryCustomerId = custId;
   const c = custById(custId);
@@ -1781,6 +2019,9 @@ function openAddEntrySheet(custId, preferredShift){
   $('bs-buffalo-rate').textContent = c.bufRate;
   $('bs-cow-rate').textContent = c.cowRate;
   $('bs-extra-row').classList.add('hidden');
+  if($('bs-loose-inputs')) $('bs-loose-inputs').classList.toggle('hidden', mode==='packed');
+  if($('bs-packed-inputs')) $('bs-packed-inputs').classList.toggle('hidden', mode!=='packed');
+  if(mode==='packed') window.renderSheetPacketChips();
   prefillEntrySheetFromPlanOrExisting();
   $('sheetBackdrop').classList.add('open');
   $('entrySheet').classList.add('open');
@@ -1790,6 +2031,18 @@ function openAddEntrySheet(custId, preferredShift){
 function prefillEntrySheetFromPlanOrExisting(){
   const c = custById(activeEntryCustomerId);
   if(!c) return;
+  if(mode === 'packed'){
+    const exPk = (packetSales || []).find(p => p.cust == activeEntryCustomerId && (p.date || todayISO) === entryDate && (p.shift || 'AM') === entryShift);
+    if(exPk){
+      window._bsPkVariantId = exPk.variant;
+      if($('bs-pk-qty')) $('bs-pk-qty').value = exPk.qty || 1;
+    } else {
+      if($('bs-pk-qty')) $('bs-pk-qty').value = 1;
+    }
+    window.renderSheetPacketChips();
+    calcEntryTotal();
+    return;
+  }
   const ex = entries.find(e=>e.cust===activeEntryCustomerId && e.date===entryDate && e.shift===entryShift);
   if(ex){
     $('bs-buffalo-qty').value = ex.buf || '';
@@ -1839,16 +2092,44 @@ function toggleExtraField(){
 function calcEntryTotal(){
   const c = custById(activeEntryCustomerId);
   if(!c) return;
+  const ex = parseFloat($('bs-extra-amt').value)||0;
+  entryExtra = ex;
+  if(mode === 'packed'){
+    const pq = parseInt(($('bs-pk-qty') && $('bs-pk-qty').value) || '0', 10) || 0;
+    const sv = variantById(window._bsPkVariantId);
+    let total = pq * (sv ? Number(sv.price || 0) : 0) + ex;
+    if(entryIsHoliday) total = 0;
+    $('bs-total').textContent = '₹'+total.toFixed(2);
+    return;
+  }
   const b = parseFloat($('bs-buffalo-qty').value)||0;
   const w = parseFloat($('bs-cow-qty').value)||0;
-  const ex = parseFloat($('bs-extra-amt').value)||0;
-  entryBuffalo=b; entryCow=w; entryExtra=ex;
+  entryBuffalo=b; entryCow=w;
   let total = b*c.bufRate + w*c.cowRate + ex;
   if(entryIsHoliday) total = 0;
   $('bs-total').textContent = '₹'+total.toFixed(2);
 }
 function saveSheetEntry(){
   const c = custById(activeEntryCustomerId);
+  if(mode === 'packed'){
+    const pq = entryIsHoliday ? 0 : (parseInt(($('bs-pk-qty') && $('bs-pk-qty').value) || '0', 10) || 0);
+    const sv = variantById(window._bsPkVariantId);
+    if(!sv){ toast('Pehle packet variant chunein','fa-triangle-exclamation'); return; }
+    if(pq <= 0 && !entryIsHoliday){ toast('Pehle packet quantity bharein','fa-triangle-exclamation'); return; }
+    const idx = packetSales.findIndex(p => p.cust == activeEntryCustomerId && (p.date || todayISO) === entryDate && (p.shift || 'AM') === entryShift && String(p.variant) === String(sv.id));
+    if(entryIsHoliday){
+      if(idx >= 0) packetSales.splice(idx, 1);
+    } else if(idx >= 0){
+      packetSales[idx].qty = pq;
+    } else {
+      packetSales.push({ id: Date.now(), cust: activeEntryCustomerId, date: entryDate, shift: entryShift, variant: sv.id, qty: pq });
+    }
+    persistData();
+    closeSheet();
+    toast(`${c.name}: ${pq} × ${sv.name} save ho gaya`);
+    renderDashboard(); renderCustomers(); renderBilling(); renderReports();
+    return;
+  }
   if(entryBuffalo<=0 && entryCow<=0 && entryExtra<=0 && !entryIsHoliday){ toast('Pehle quantity bharein','fa-triangle-exclamation'); return; }
   const i = entries.findIndex(e=>e.cust===activeEntryCustomerId && e.date===entryDate && e.shift===entryShift);
   const rec = {cust:activeEntryCustomerId, date:entryDate, shift:entryShift, buf:entryIsHoliday?0:entryBuffalo, cow:entryIsHoliday?0:entryCow, extra:entryIsHoliday?0:entryExtra, holiday:entryIsHoliday};
@@ -1901,21 +2182,180 @@ function renderDashboard(){
     </div>`;
   }).join('') : `<p class="text-[12px] text-slate-400 py-3 text-center">Aaj koi entry nahi hai. “Customers” me jaakar entry add karein.</p>`;
 
-  const totQty = packetSales.reduce((s,p)=>s+p.qty,0);
-  const totAmt = packetSales.reduce((s,p)=>s+packetAmount(p),0);
-  $('pkQty').textContent = totQty;
-  $('pkAmt').textContent = inr2(totAmt);
+  const dIso = (typeof activeIso === 'function') ? activeIso() : new Date().toISOString().slice(0,10);
+  const daySales = packetSales.filter(p => (p.date || dIso) === dIso);
+  const dayQty = daySales.reduce((s,p)=>s+(Number(p.qty)||0),0);
+  const dayAmt = daySales.reduce((s,p)=>s+packetAmount(p),0);
+  const allQty = packetSales.reduce((s,p)=>s+(Number(p.qty)||0),0);
+  const allAmt = packetSales.reduce((s,p)=>s+packetAmount(p),0);
+
+  if($('pkDayChip')) $('pkDayChip').textContent = (typeof dayOffset !== 'undefined' && dayOffset === -1) ? 'Yesterday' : 'Today';
+  if($('pkOverviewTitle')) $('pkOverviewTitle').textContent = (typeof dayOffset !== 'undefined' && dayOffset === -1) ? "Yesterday's Packet Sales" : "Today's Packet Sales";
+  if($('pkEntriesDateTag')) $('pkEntriesDateTag').textContent = (typeof dayOffset !== 'undefined' && dayOffset === -1) ? 'Yesterday' : 'Today';
+  $('pkQty').textContent = dayQty;
+  $('pkAmt').textContent = inr(dayAmt);
+  if($('pkAllTimeSub')) $('pkAllTimeSub').textContent = `All-time: ${allQty} pkts`;
+  if($('pkAllAmtSub')) $('pkAllAmtSub').textContent = `All-time: ${inr(allAmt)}`;
+
+  if(typeof window.renderPackedQuickControls === 'function') window.renderPackedQuickControls();
+
   $('variantList').innerHTML = variants.map(v=>{
-    const rows = packetSales.filter(p=>p.variant===v.id);
-    const q = rows.reduce((s,p)=>s+p.qty,0);
+    const rows = daySales.filter(p=>p.variant===v.id);
+    const q = rows.reduce((s,p)=>s+(Number(p.qty)||0),0);
     const a = rows.reduce((s,p)=>s+packetAmount(p),0);
-    return `<button onclick="go('customers')" class="w-full bg-white rounded-2xl border border-slate-100 shadow-sm px-3.5 py-3 flex items-center gap-2.5 text-left active:scale-[.99] transition">
-      <span class="w-10 h-10 rounded-full ${v.color} flex items-center justify-center text-[16px] shrink-0"><i class="fa-solid ${v.icon}"></i></span>
-      <span class="flex-1 min-w-0"><span class="block font-extrabold text-[13.5px] leading-tight">${v.name}</span><span class="block text-[10.5px] text-slate-400">${v.sub}</span><span class="block text-[11px] text-slate-500 mt-0.5">${v.size} · ${inr2(v.price)} / Qty</span></span>
-      <span class="text-right"><span class="block text-[11px] text-slate-400">Qty : <b class="text-slate-700">${q}</b></span><span class="block font-black text-[15px]">${inr2(a)}</span></span>
-      <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i></button>`;
+    const sel = (String(window._pkSelVariant) === String(v.id));
+    return `<div onclick="selectPkVariant('${v.id}')" class="w-full bg-white rounded-2xl border ${sel?'border-blue-500 ring-2 ring-blue-100':'border-slate-100'} shadow-sm px-3.5 py-3 flex items-center gap-2.5 text-left active:scale-[.99] transition cursor-pointer">
+      <span class="w-10 h-10 rounded-full ${v.color||'bg-blue-50 text-blue-600'} flex items-center justify-center text-[16px] shrink-0"><i class="fa-solid ${v.icon||'fa-bottle-water'}"></i></span>
+      <span class="flex-1 min-w-0"><span class="block font-extrabold text-[13.5px] leading-tight">${v.name}</span><span class="block text-[10.5px] text-slate-400">${v.sub||'Fresh Packet'}</span><span class="block text-[11px] text-slate-500 mt-0.5">${v.size||'500 ml'} · ${inr2(v.price)} / pkt</span></span>
+      <span class="text-right"><span class="block text-[11px] text-slate-400">Qty : <b class="text-slate-700">${q}</b></span><span class="block font-black text-[15px] text-slate-800">${inr(a)}</span></span>
+      <button type="button" onclick="event.stopPropagation(); openEditVariantModal('${v.id}')" class="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center ml-1" title="Edit Rate"><i class="fa-solid fa-pen text-[10px]"></i></button>
+    </div>`;
   }).join('');
+
+  if($('pkRecentList')){
+    $('pkRecentList').innerHTML = daySales.length ? daySales.slice().reverse().map(ps => {
+      const v = variantById(ps.variant);
+      const c = ps.cust ? custById(ps.cust) : null;
+      return `<div class="bg-white rounded-2xl border border-slate-100 shadow-sm px-3.5 py-2.5 flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 font-black text-[12px] flex items-center justify-center shrink-0">${ps.qty}×</span>
+        <div class="flex-1 min-w-0">
+          <div class="font-extrabold text-[13px] text-slate-800 truncate">${v ? v.name : 'Packet'} <span class="text-[11px] font-semibold text-slate-400">(${v ? v.size : ''})</span></div>
+          <div class="text-[11px] text-slate-400 truncate">${c ? c.name : 'Walk-in / Cash'} · ${ps.shift==='PM'?'🌙 PM':'☀️ AM'}</div>
+        </div>
+        <div class="font-black text-[14px] text-slate-800">${inr(packetAmount(ps))}</div>
+        <button type="button" onclick="deletePacketSale('${ps.id}')" class="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center"><i class="fa-regular fa-trash-can text-xs"></i></button>
+      </div>`;
+    }).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-200 p-4 text-center text-[12px] text-slate-400">Is din ki koi packet sale nahi hai. Upar se 1-tap me entry jodein.</div>`;
+  }
 }
+
+window._pkSelVariant = null;
+window._pkQuickShift = 'AM';
+
+window.renderPackedQuickControls = function(){
+  if(!Array.isArray(variants) || !variants.length) return;
+  if(!window._pkSelVariant || !variantById(window._pkSelVariant)) window._pkSelVariant = variants[0].id;
+
+  const chipsEl = $('pkQuickChips');
+  if(chipsEl){
+    chipsEl.innerHTML = variants.map(v => {
+      const active = String(v.id) === String(window._pkSelVariant);
+      return `<button type="button" onclick="selectPkVariant('${v.id}')" class="shrink-0 px-3 py-1.5 rounded-xl text-[12px] font-extrabold border transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">${v.name} · ₹${v.price}</button>`;
+    }).join('');
+  }
+
+  const custSel = $('pkQuickCust');
+  if(custSel){
+    const prevVal = custSel.value;
+    custSel.innerHTML = `<option value="">Walk-in / Cash Sale</option>` + (Array.isArray(customers) ? customers : []).map(c => `<option value="${c.id}">${c.card ? '#'+c.card+' ' : ''}${c.name}</option>`).join('');
+    if(prevVal) custSel.value = prevVal;
+  }
+  window.updatePkQuickTotal();
+};
+
+window.selectPkVariant = function(id){
+  window._pkSelVariant = id;
+  window.renderPackedQuickControls();
+  if(typeof renderDashboard === 'function') renderDashboard();
+};
+
+window.setPkQuickShift = function(sh){
+  window._pkQuickShift = sh;
+  if($('pkShiftAM')) $('pkShiftAM').className = sh==='AM' ? 'rounded-lg text-[11px] font-extrabold bg-blue-600 text-white py-1.5' : 'rounded-lg text-[11px] font-extrabold text-slate-600 py-1.5';
+  if($('pkShiftPM')) $('pkShiftPM').className = sh==='PM' ? 'rounded-lg text-[11px] font-extrabold bg-blue-600 text-white py-1.5' : 'rounded-lg text-[11px] font-extrabold text-slate-600 py-1.5';
+};
+
+window.stepPkQuickQty = function(delta){
+  const inp = $('pkQuickQtyInput');
+  if(!inp) return;
+  const cur = Math.max(1, (parseInt(inp.value,10) || 1) + delta);
+  inp.value = cur;
+  window.updatePkQuickTotal();
+};
+
+window.setPkQuickQty = function(q){
+  const inp = $('pkQuickQtyInput');
+  if(inp) inp.value = q;
+  window.updatePkQuickTotal();
+};
+
+window.updatePkQuickTotal = function(){
+  const v = variantById(window._pkSelVariant);
+  const q = Math.max(1, parseInt(($('pkQuickQtyInput') && $('pkQuickQtyInput').value) || '1', 10));
+  const tot = v ? (q * Number(v.price || 0)) : 0;
+  if($('pkQuickTotalLbl')) $('pkQuickTotalLbl').textContent = inr(tot);
+};
+
+window.saveQuickPacketSale = function(){
+  const v = variantById(window._pkSelVariant);
+  if(!v){ toast('Pehle packet variant chunein','fa-circle-exclamation'); return; }
+  const qty = Math.max(1, parseInt(($('pkQuickQtyInput') && $('pkQuickQtyInput').value) || '1', 10));
+  const custRaw = $('pkQuickCust') ? $('pkQuickCust').value : '';
+  const custId = custRaw ? (isNaN(Number(custRaw)) ? custRaw : Number(custRaw)) : null;
+  const dIso = (typeof activeIso === 'function') ? activeIso() : new Date().toISOString().slice(0,10);
+
+  packetSales.push({
+    id: Date.now(),
+    date: dIso,
+    shift: window._pkQuickShift || 'AM',
+    variant: v.id,
+    qty: qty,
+    cust: custId
+  });
+  if(typeof persistData === 'function') persistData();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+  toast(`${qty} × ${v.name} (${inr(qty * v.price)}) saved!`);
+};
+
+window.deletePacketSale = function(id){
+  packetSales = packetSales.filter(p => String(p.id) !== String(id));
+  if(typeof persistData === 'function') persistData();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  if(typeof renderCustomers === 'function') renderCustomers();
+  toast('Packet entry deleted','fa-trash-can');
+};
+
+window.openNewVariantModal = function(){
+  if($('pkVarDlgTitle')) $('pkVarDlgTitle').textContent = 'Add Packet Variant';
+  if($('pkVarEditId')) $('pkVarEditId').value = '';
+  if($('pkVarName')) $('pkVarName').value = '';
+  if($('pkVarSize')) $('pkVarSize').value = '500 ml';
+  if($('pkVarPrice')) $('pkVarPrice').value = '';
+  document.getElementById('pkVariantDlg')?.showModal();
+};
+
+window.openEditVariantModal = function(id){
+  const v = variantById(id);
+  if(!v) return;
+  if($('pkVarDlgTitle')) $('pkVarDlgTitle').textContent = 'Edit Packet Rate';
+  if($('pkVarEditId')) $('pkVarEditId').value = v.id;
+  if($('pkVarName')) $('pkVarName').value = v.name || '';
+  if($('pkVarSize')) $('pkVarSize').value = v.size || '500 ml';
+  if($('pkVarPrice')) $('pkVarPrice').value = v.price || '';
+  document.getElementById('pkVariantDlg')?.showModal();
+};
+
+window.saveCustomVariant = function(){
+  const editId = $('pkVarEditId') ? $('pkVarEditId').value : '';
+  const name = ($('pkVarName')?.value || '').trim();
+  const size = ($('pkVarSize')?.value || '500 ml').trim();
+  const price = parseFloat($('pkVarPrice')?.value || '0');
+  if(!name || price <= 0){ toast('Sahi naam aur rate bharein','fa-circle-exclamation'); return; }
+
+  if(editId){
+    const v = variantById(editId);
+    if(v){ v.name = name; v.size = size; v.price = price; }
+  } else {
+    const newId = 'v_' + Date.now();
+    variants.push({ id: newId, name, sub: 'Custom Packet', size, price, icon: 'fa-bottle-water', color: 'bg-indigo-50 text-indigo-600' });
+    window._pkSelVariant = newId;
+  }
+  if(typeof persistData === 'function') persistData();
+  document.getElementById('pkVariantDlg')?.close();
+  if(typeof renderDashboard === 'function') renderDashboard();
+  toast('Packet variant saved!');
+};
 function cycleDay(){ dayOffset = dayOffset===0 ? -1 : 0; renderDashboard(); toast(dayOffset===0?'Today ka overview':'Yesterday ka overview','fa-calendar-days'); }
 function deleteEntry(id){ entries = entries.filter(e=>e.id!==id); persistData(); renderDashboard(); renderCustomers(); toast('Entry delete ho gayi','fa-trash-can'); }
 
@@ -2188,8 +2628,14 @@ function renderCustomers(){
     const due = custDue(c.id, todayISO.slice(0,7));
     const todayHol = customerHolidays.find(h=>h.cust===c.id && h.date===todayISO);
     const latestHol = customerHolidays.filter(h=>h.cust===c.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
-    const amDisp = m ? ((m.buf?`Buffalo: ${num(m.buf)} (L)`:'') + (m.buf&&m.cow?', ':'') + (m.cow?`Cow: ${num(m.cow)} (L)`:'') || '-') : planText(c.plan?.am);
-    const pmDisp = ev ? ((ev.buf?`Buffalo: ${num(ev.buf)} (L)`:'') + (ev.buf&&ev.cow?', ':'') + (ev.cow?`Cow: ${num(ev.cow)} (L)`:'') || '-') : planText(c.plan?.pm);
+    const pkAm = (packetSales||[]).filter(p => p.cust==c.id && (p.date||todayISO)===todayISO && (p.shift||'AM')==='AM');
+    const pkPm = (packetSales||[]).filter(p => p.cust==c.id && (p.date||todayISO)===todayISO && p.shift==='PM');
+    const amDisp = mode==='packed'
+      ? (pkAm.length ? pkAm.map(p => `${variantById(p.variant)?.name||'Packet'} × ${p.qty}`).join(', ') : '0 Packets')
+      : (m ? ((m.buf?`Buffalo: ${num(m.buf)} (L)`:'') + (m.buf&&m.cow?', ':'') + (m.cow?`Cow: ${num(m.cow)} (L)`:'') || '-') : planText(c.plan?.am));
+    const pmDisp = mode==='packed'
+      ? (pkPm.length ? pkPm.map(p => `${variantById(p.variant)?.name||'Packet'} × ${p.qty}`).join(', ') : '0 Packets')
+      : (ev ? ((ev.buf?`Buffalo: ${num(ev.buf)} (L)`:'') + (ev.buf&&ev.cow?', ':'') + (ev.cow?`Cow: ${num(ev.cow)} (L)`:'') || '-') : planText(c.plan?.pm));
     return `<article class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-3.5 relative">
       <div class="flex items-start gap-3">
         <span class="w-12 h-12 shrink-0 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col items-center justify-center"><b class="text-blue-700 text-[16px] leading-none">${c.card}</b><span class="text-[8.5px] text-slate-400 font-semibold">Card No</span></span>
@@ -3408,6 +3854,13 @@ function setBulkShift(sh){
   renderBulkEntryScreen();
 }
 
+window.stepBulkPkQty = function(custId, delta){
+  const inp = document.querySelector(`[data-bulk-pk-cust="${custId}"]`);
+  if(!inp) return;
+  inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + delta);
+  recalcBulkTotals();
+};
+
 function renderBulkEntryScreen(){
   const wrap = document.getElementById('bulkEntryCustList');
   if(!wrap) return;
@@ -3418,6 +3871,34 @@ function renderBulkEntryScreen(){
     recalcBulkTotals();
     return;
   }
+
+  if(mode === 'packed'){
+    const vList = Array.isArray(variants) ? variants : [];
+    const defVid = vList.length ? vList[0].id : '';
+    wrap.innerHTML = list.map((c, idx) => {
+      const exPk = (packetSales || []).find(p => p.cust == c.id && (p.date || bulkEntryISO) === bulkEntryISO && (p.shift || 'AM') === bulkShift);
+      const selVid = exPk ? exPk.variant : defVid;
+      const defaultQty = exPk ? (Number(exPk.qty) || 0) : 0;
+      const opts = vList.map(v => `<option value="${v.id}" data-price="${v.price}" ${String(v.id)===String(selVid)?'selected':''}>${v.name} (₹${v.price})</option>`).join('');
+      return `<div class="bg-white rounded-2xl p-3 shadow-sm border border-blue-100 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-[13.5px] text-slate-800">${c.name} <span class="text-[11px] font-bold text-blue-600">#${c.card || (idx+1)}</span></div>
+            <div class="text-[10.5px] text-slate-400">Packet Milk Entry</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="stepBulkPkQty('${c.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-black flex items-center justify-center active:scale-90">−</button>
+            <input type="number" step="1" min="0" data-bulk-pk-cust="${c.id}" value="${defaultQty}" oninput="recalcBulkTotals()" class="w-14 border border-slate-200 rounded-xl px-1.5 py-1.5 text-center font-extrabold text-[14px] text-blue-700"/>
+            <button type="button" onclick="stepBulkPkQty('${c.id}', 1)" class="w-8 h-8 rounded-lg bg-blue-600 text-white font-black flex items-center justify-center active:scale-90">+</button>
+          </div>
+        </div>
+        <select data-bulk-pk-var="${c.id}" onchange="recalcBulkTotals()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 outline-none">${opts}</select>
+      </div>`;
+    }).join('');
+    recalcBulkTotals();
+    return;
+  }
+
   wrap.innerHTML = list.map((c, idx) => {
     const existing = (entries || []).find(e => e.cust === c.id && e.date === bulkEntryISO && (e.shift || 'AM') === bulkShift);
     const isCow = Number(c.cowQty || 0) > 0 && Number(c.bufQty || 0) === 0;
@@ -3438,17 +3919,59 @@ function renderBulkEntryScreen(){
 }
 
 function recalcBulkTotals(){
+  const el = document.getElementById('bulkTotalSummary');
+  if(mode === 'packed'){
+    let totPkts = 0, totAmt = 0;
+    document.querySelectorAll('[data-bulk-pk-cust]').forEach(inp => {
+      const custId = inp.dataset.bulkPkCust;
+      const q = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+      const sel = document.querySelector(`[data-bulk-pk-var="${custId}"]`);
+      const v = sel ? variantById(sel.value) : null;
+      const price = v ? Number(v.price || 0) : 0;
+      if(q > 0){ totPkts += q; totAmt += q * price; }
+    });
+    if(el) el.textContent = `${totPkts} Pkts • ₹${totAmt.toFixed(0)}`;
+    return;
+  }
   let totL = 0, totAmt = 0;
   document.querySelectorAll('[data-bulk-cust]').forEach(inp => {
     const q = Number(inp.value || 0);
     const r = Number(inp.dataset.bulkRate || 70);
     if(q > 0){ totL += q; totAmt += q * r; }
   });
-  const el = document.getElementById('bulkTotalSummary');
   if(el) el.textContent = `${totL.toFixed(1)} L • ₹${totAmt.toFixed(0)}`;
 }
 
 function saveAllBulkEntries(){
+  if(mode === 'packed'){
+    let savedCount = 0;
+    document.querySelectorAll('[data-bulk-pk-cust]').forEach(inp => {
+      const rawId = inp.dataset.bulkPkCust;
+      const custId = isNaN(Number(rawId)) ? rawId : Number(rawId);
+      const qty = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+      const sel = document.querySelector(`[data-bulk-pk-var="${rawId}"]`);
+      const vid = sel ? sel.value : (variants[0]?.id || '');
+      const idx = packetSales.findIndex(p => p.cust == custId && (p.date || bulkEntryISO) === bulkEntryISO && (p.shift || 'AM') === bulkShift);
+      if(qty > 0 && vid){
+        if(idx >= 0){
+          packetSales[idx].variant = vid;
+          packetSales[idx].qty = qty;
+        } else {
+          packetSales.push({ id: Date.now() + savedCount, cust: custId, date: bulkEntryISO, shift: bulkShift, variant: vid, qty });
+        }
+        savedCount++;
+      } else if(idx >= 0){
+        packetSales.splice(idx, 1);
+      }
+    });
+    if(typeof persistData === 'function') persistData();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    if(typeof renderBilling === 'function') renderBilling();
+    if(typeof renderReports === 'function') renderReports();
+    toast(`${savedCount} packet entries saved for ${bulkEntryISO} (${bulkShift}) ✓`);
+    return;
+  }
   let savedCount = 0;
   document.querySelectorAll('[data-bulk-cust]').forEach(inp => {
     const custId = Number(inp.dataset.bulkCust) || inp.dataset.bulkCust;
@@ -4218,11 +4741,11 @@ async function signInWithMobilePin(ev){
       const _raw = localStorage.getItem(_vk);
       if(_raw){
         const _p = JSON.parse(_raw);
-        dairyInfo = _p.dairyInfo || null;
-        customers = Array.isArray(_p.customers) ? _p.customers : [];
-        entries = Array.isArray(_p.entries) ? _p.entries : [];
-        payments = Array.isArray(_p.payments) ? _p.payments : [];
-      } else {
+        if(_p.dairyInfo && _p.dairyInfo.name) dairyInfo = _p.dairyInfo;
+        if(Array.isArray(_p.customers) && _p.customers.length >= (customers ? customers.length : 0)) customers = _p.customers;
+        if(Array.isArray(_p.entries) && _p.entries.length >= (entries ? entries.length : 0)) entries = _p.entries;
+        if(_p.payments && typeof _p.payments === 'object') payments = _p.payments;
+      } else if((!customers || customers.length === 0) && (!entries || entries.length === 0) && (!dairyInfo || !dairyInfo.name)) {
         dairyInfo = null; customers = []; entries = []; payments = [];
         ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
         if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
@@ -5729,9 +6252,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   const _origPersistData = window.persistData;
   window.persistData = function(){
     if(typeof _origPersistData === 'function') _origPersistData();
+    if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount();
     hideSetupIfDataExists();
     try {
-      const raw = localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'milkbook_data_v1');
+      const raw = localStorage.getItem(typeof window.getActiveVaultKey === 'function' ? window.getActiveVaultKey() : 'milkbook_data_v1');
       const prefs = getNativePrefs();
       if(raw && prefs && typeof prefs.set === 'function'){
         const _ubk = getUserBackupKey(); if(_ubk) prefs.set({ key: _ubk, value: raw }).catch(()=>{});
@@ -6453,15 +6977,26 @@ window.hideSetupIfExistingUser = function(){
     } catch(e){}
   }
 
-  // Restore from Android Native Preferences on boot if needed
+  // Restore from Android Native Preferences ONLY if current entries are empty
   (async function bootRestore(){
     try {
+      if(typeof updateCloudUI === 'function') updateCloudUI();
       if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
         const r = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
-        if(r && r.value && !localStorage.getItem(DB_KEY)){
-          localStorage.setItem(DB_KEY, r.value);
-          const id = getStableAccountId();
-          if(id) applyAccountToUI(id);
+        if(r && r.value){
+          const natObj = JSON.parse(r.value);
+          const locObj = JSON.parse(localStorage.getItem(DB_KEY) || '{}');
+          const id = getStableAccountId() || 'mob_7742878183';
+          const natAcc = natObj && natObj[id];
+          const locAcc = locObj && locObj[id];
+          const natUpd = Number((natAcc && natAcc.updatedAt) || 0);
+          const locUpd = Number((locAcc && locAcc.updatedAt) || 0);
+          const natLen = (natAcc && Array.isArray(natAcc.entries)) ? natAcc.entries.length : 0;
+          const locLen = (locAcc && Array.isArray(locAcc.entries)) ? locAcc.entries.length : 0;
+          if(!localStorage.getItem(DB_KEY) || natUpd >= locUpd || natLen > locLen){
+            localStorage.setItem(DB_KEY, r.value);
+            if(id) applyAccountToUI(id);
+          }
         }
       }
     } catch(e){}
@@ -6561,8 +7096,7 @@ window.hideSetupIfExistingUser = function(){
 
   // 1. Clean legacy duplicate keys once & fix mob_9828518636 entry
   try {
-    ['milkbook_accounts_db_v1','milkbook_data_v1','milkbook_backup_v1','dudh_ka_hisab_v3'].forEach(k => localStorage.removeItem(k));
-    Object.keys(localStorage).forEach(k => { if(k.startsWith('milkbook_vault_') || k.startsWith('milkbook_backup_')) localStorage.removeItem(k); });
+    // Preserved milkbook_vault_* and milkbook_data_v1 so active entries never get wiped on boot
     if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
       ['milkbook_accounts_db_v1','milkbook_backup_aTOuBkXMkCRnbqPZ5HhZB66FjmD2','milkbook_backup_wNkguOF4IdWRaAvzuNUDSg7prqj1'].forEach(k => Capacitor.Plugins.Preferences.remove({key:k}).catch(()=>{}));
     }
@@ -7211,11 +7745,13 @@ window.printMonthlyReport = function(){
       if(perm && perm.display === 'granted'){
         if(plugin.createChannel){
           await plugin.createChannel({
-            id: 'milkbook_reminders',
-            name: 'MilkBook Daily Reminders',
+            id: 'milkbook_reminders_v2',
+            name: 'MilkBook Reminders & Alerts',
             description: 'Daily milk entry and monthly billing reminders',
-            importance: 4,
-            visibility: 1
+            importance: 5,
+            visibility: 1,
+            sound: 'default',
+            vibration: true
           }).catch(()=>{});
         }
         return true;
@@ -7223,6 +7759,22 @@ window.printMonthlyReport = function(){
     } catch(e){ console.warn('Notif permission error:', e); }
     return false;
   }
+
+  window.openNotifRemindersModal = function(){
+    if(typeof window.initMilkNotificationsUI === 'function') window.initMilkNotificationsUI();
+    const dlg = document.getElementById('notifRemindersDlg');
+    if(dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  };
+
+  window.updateNotifSummaryText = function(prefs){
+    const sub = document.getElementById('notifSummarySub');
+    if(!sub) return;
+    const active = [];
+    if(prefs.amEnabled) active.push('AM ' + (prefs.amTime || '08:30'));
+    if(prefs.pmEnabled) active.push('PM ' + (prefs.pmTime || '20:30'));
+    if(prefs.billEnabled) active.push('1st Bill');
+    sub.textContent = active.length ? ('Active: ' + active.join(' · ')) : 'Off · Tap to set Morning, Evening & Billing alerts';
+  };
 
   window.initMilkNotificationsUI = function(){
     const prefs = getNotifPrefs();
@@ -7236,6 +7788,7 @@ window.printMonthlyReport = function(){
     if(pmTgl) pmTgl.checked = !!prefs.pmEnabled;
     if(pmTm)  pmTm.value    = prefs.pmTime || '20:30';
     if(blTgl) blTgl.checked = !!prefs.billEnabled;
+    if(typeof window.updateNotifSummaryText === 'function') window.updateNotifSummaryText(prefs);
   };
 
   window.saveAndScheduleMilkNotifications = async function(showToast){
@@ -7252,7 +7805,7 @@ window.printMonthlyReport = function(){
       pmTime:    (pmTm && pmTm.value) ? pmTm.value : '20:30',
       billEnabled: blTgl ? blTgl.checked : false
     };
-    localStorage.setItem(NOTIF_KEY, JSON.stringify(prefs));
+    localStorage.setItem(NOTIF_KEY, JSON.stringify(prefs)); if(typeof window.updateNotifSummaryText === 'function') window.updateNotifSummaryText(prefs);
 
     const isEn = localStorage.getItem('dkh_lang') === 'en';
     const plugin = getLocalNotifPlugin();
@@ -7283,8 +7836,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 101,
           title: isEn ? 'MilkBook · Morning Milk Entry' : 'MilkBook · Subah ke Doodh ki Entry',
-          body: isEn ? 'Time to record morning milk deliveries! Tap to open MilkBook.' : 'Aaj subah ke doodh ki entry darj karne ka samay ho gaya hai — tap karein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Time to record morning milk deliveries!' : 'Aaj subah ke doodh ki entry darj karein.',
+          largeBody: isEn ? 'Time to record morning milk deliveries! Tap here to open MilkBook and update today’s AM register.' : 'Aaj subah ke doodh ki entry darj karne ka samay ho gaya hai — MilkBook kholkar aaj ka AM hisab update karein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7294,8 +7849,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 102,
           title: isEn ? 'MilkBook · Evening Milk Entry' : 'MilkBook · Shaam ke Doodh ki Entry',
-          body: isEn ? 'Don’t forget evening milk entries! Tap to update today’s register.' : 'Aaj shaam ke doodh ki entry darj karna na bhoolein — tap karein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Don’t forget evening milk entries!' : 'Aaj shaam ke doodh ki entry darj karein.',
+          largeBody: isEn ? 'Don’t forget evening milk entries! Tap here to open MilkBook and update today’s PM register.' : 'Aaj shaam ke doodh ki entry darj karna na bhoolein — MilkBook kholkar aaj ka PM hisab update karein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7304,8 +7861,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 103,
           title: isEn ? 'MilkBook · Monthly Bills Ready' : 'MilkBook · Mahine ke Bills Taiyar Hain',
-          body: isEn ? 'Send monthly milk bills & PDF statements to customers on WhatsApp.' : 'Grahakon ko pichhle mahine ke milk bills aur PDF WhatsApp par bhejein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Monthly milk bills & PDFs are ready.' : 'Mahine ke milk bills aur PDF taiyar hain.',
+          largeBody: isEn ? 'Send monthly milk bills & PDF statements to your customers directly on WhatsApp from MilkBook.' : 'Grahakon ko pichhle mahine ke milk bills aur PDF statements seedhe WhatsApp par bhejein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { day: 1, hour: 9, minute: 0 }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7342,8 +7901,10 @@ window.printMonthlyReport = function(){
         notifications: [{
           id: 999,
           title: isEn ? 'MilkBook · Reminder Active ✓' : 'MilkBook · Reminder Chalu Hai ✓',
-          body: isEn ? 'Great! Your daily milk & billing alerts will arrive right on time.' : 'Badhiya! Aapke daily doodh entry aur billing reminders ab sahi samay par aayenge.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Daily milk & billing alerts are active.' : 'Aapke daily doodh entry aur billing reminders chalu hain.',
+          largeBody: isEn ? 'Great! Your daily morning/evening milk entry reminders, monthly billing alerts, and holiday end alerts will arrive right on time.' : 'Badhiya! Aapke daily subah-shaam doodh entry reminders, monthly billing alerts aur holiday end alerts ab sahi samay par aayenge.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true }
         }]
       });
@@ -7355,13 +7916,444 @@ window.printMonthlyReport = function(){
     }
   };
 
+  function addOneDayYMD(ymd){
+    const parts = (ymd || '').split('-').map(n => parseInt(n, 10));
+    if(parts.length !== 3 || isNaN(parts[0])) return null;
+    const d = new Date(parts[0], parts[1] - 1, parts[2] + 1, 6, 0, 0, 0);
+    return d;
+  }
+
+  function formatYMDLocal(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  window.syncHolidayEndNotifications = async function(){
+    const plugin = getLocalNotifPlugin();
+    if(!plugin) return;
+    try {
+      const pending = await plugin.getPending().catch(() => ({ notifications: [] }));
+      const oldHolIds = (pending.notifications || [])
+        .filter(n => n.id >= 5000 && n.id < 9000)
+        .map(n => ({ id: n.id }));
+      if(oldHolIds.length > 0){
+        await plugin.cancel({ notifications: oldHolIds }).catch(() => {});
+      }
+
+      if(typeof customerHolidays === 'undefined' || !Array.isArray(customerHolidays) || customerHolidays.length === 0){
+        return;
+      }
+
+      const ok = await ensureNotifPermission(plugin);
+      if(!ok) return;
+
+      const isEn = localStorage.getItem('dkh_lang') === 'en';
+      const holSetByCust = {};
+      customerHolidays.forEach(h => {
+        if(!h || !h.cust || !h.date) return;
+        if(!holSetByCust[h.cust]) holSetByCust[h.cust] = new Set();
+        holSetByCust[h.cust].add(h.date);
+      });
+
+      const now = Date.now();
+      const toSchedule = [];
+      let idx = 0;
+
+      Object.keys(holSetByCust).forEach(custId => {
+        const dates = Array.from(holSetByCust[custId]).sort();
+        const custObj = (typeof customers !== 'undefined' && Array.isArray(customers))
+          ? customers.find(x => String(x.id) === String(custId))
+          : null;
+        const custName = (custObj && custObj.name) ? custObj.name : (isEn ? 'Customer' : 'Grahak');
+
+        dates.forEach(dStr => {
+          const nextMorning = addOneDayYMD(dStr);
+          if(!nextMorning) return;
+          const nextYMD = formatYMDLocal(nextMorning);
+          // Only alert when consecutive holiday block ends
+          if(holSetByCust[custId].has(nextYMD)) return;
+          if(nextMorning.getTime() <= now) return;
+
+          idx++;
+          if(idx > 50) return;
+          toSchedule.push({
+            id: 5000 + idx,
+            title: isEn ? `MilkBook · ${custName}'s Holiday Ended` : `MilkBook · ${custName} ki Chhutti Khatam`,
+            body: isEn
+              ? `${custName}'s milk holiday ended today.`
+              : `${custName} ki chhutti aaj khatam ho gayi hai.`,
+            largeBody: isEn
+              ? `${custName}'s milk holiday has ended. Please resume regular milk delivery from today.`
+              : `${custName} ki chhutti aaj khatam ho gayi hai — aaj se unka regular doodh phir se shuru karein.`,
+            summaryText: 'MilkBook',
+            channelId: 'milkbook_reminders_v2',
+            schedule: { at: nextMorning, allowWhileIdle: true }
+          });
+        });
+      });
+
+      if(toSchedule.length > 0){
+        await plugin.schedule({ notifications: toSchedule });
+      }
+    } catch(e){
+      console.warn('Holiday end notif error:', e);
+    }
+  };
+
   window.addEventListener('DOMContentLoaded', function(){
     initMilkNotificationsUI();
     const prefs = getNotifPrefs();
     if(prefs.amEnabled || prefs.pmEnabled || prefs.billEnabled){
       saveAndScheduleMilkNotifications(false);
     }
+    setTimeout(() => {
+      if(typeof window.syncHolidayEndNotifications === 'function'){
+        window.syncHolidayEndNotifications();
+      }
+    }, 1500);
+
+    if(typeof window.saveCustomerHoliday === 'function'){
+      const _origSaveHol = window.saveCustomerHoliday;
+      window.saveCustomerHoliday = function(){
+        const res = _origSaveHol.apply(this, arguments);
+        setTimeout(() => window.syncHolidayEndNotifications(), 400);
+        return res;
+      };
+    }
+    if(typeof window.deleteCustomerHoliday === 'function'){
+      const _origDelHol = window.deleteCustomerHoliday;
+      window.deleteCustomerHoliday = function(){
+        const res = _origDelHol.apply(this, arguments);
+        setTimeout(() => window.syncHolidayEndNotifications(), 400);
+        return res;
+      };
+    }
   });
+})();
+</script>
+<script>
+// Direct Entry-Level Recovery from CapacitorStorage (Preferences) on Startup
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(async function(){
+    try {
+      if(!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences)) return;
+      const r = await Capacitor.Plugins.Preferences.get({ key: 'milkbook_permanent_accounts_v2' });
+      if(!r || !r.value) return;
+      const all = JSON.parse(r.value);
+      if(!all || typeof all !== 'object') return;
+
+      const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      const m10 = (sess && sess.mobile) ? String(sess.mobile).replace(/\D/g,'').slice(-10) : ((typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g,'').slice(-10) : '7742878183');
+      const targetAcc = all['mob_' + m10];
+      if(!targetAcc) return;
+
+      let changed = false;
+      if((!dairyInfo || !dairyInfo.name) && targetAcc.dairyInfo && targetAcc.dairyInfo.name){
+        dairyInfo = targetAcc.dairyInfo;
+        changed = true;
+      }
+      if(Array.isArray(targetAcc.customers)){
+        const custMap = new Map((Array.isArray(customers) ? customers : []).map(x => [String(x.id), x]));
+        targetAcc.customers.forEach(tc => { if(tc && tc.id && !custMap.has(String(tc.id))){ custMap.set(String(tc.id), tc); changed = true; } });
+        if(changed) customers = Array.from(custMap.values());
+      }
+      if(Array.isArray(targetAcc.entries)){
+        const entMap = new Map((Array.isArray(entries) ? entries : []).map(x => [String(x.id), x]));
+        targetAcc.entries.forEach(te => { if(te && te.id && !entMap.has(String(te.id))){ entMap.set(String(te.id), te); changed = true; } });
+        if(changed) entries = Array.from(entMap.values());
+      }
+
+      if(changed){
+        localStorage.setItem('milkbook_permanent_accounts_v2', r.value);
+        if(typeof persistData === 'function') persistData();
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+        if(typeof renderDashboard === 'function') renderDashboard();
+        if(typeof renderCustomers === 'function') renderCustomers();
+        if(typeof renderBilling === 'function') renderBilling();
+        if(typeof renderReports === 'function') renderReports();
+      }
+    } catch(e){ console.warn('Direct recovery note:', e); }
+  }, 900);
+});
+</script>
+<script>
+// Merge entries from Native CapacitorStorage (mob_7742878183) into active vault
+window.recoverFromNativeVault = async function(silent){
+  try {
+    if(!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences)) return false;
+    const r = await Capacitor.Plugins.Preferences.get({ key: 'milkbook_permanent_accounts_v2' });
+    if(!r || !r.value) return false;
+    const all = JSON.parse(r.value);
+    if(!all || typeof all !== 'object') return false;
+
+    const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+    const m10 = (sess && sess.mobile) ? String(sess.mobile).replace(/\D/g,'').slice(-10) : ((typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g,'').slice(-10) : '7742878183');
+    const targetAcc = all['mob_' + m10] || all['mob_7742878183'];
+    if(!targetAcc) return false;
+
+    let changed = false;
+    if((!dairyInfo || !dairyInfo.name) && targetAcc.dairyInfo && targetAcc.dairyInfo.name){
+      dairyInfo = targetAcc.dairyInfo;
+      changed = true;
+    }
+    if(Array.isArray(targetAcc.customers)){
+      const custMap = new Map((Array.isArray(customers) ? customers : []).map(x => [String(x.id), x]));
+      targetAcc.customers.forEach(tc => { if(tc && tc.id && !custMap.has(String(tc.id))){ custMap.set(String(tc.id), tc); changed = true; } });
+      if(changed) customers = Array.from(custMap.values());
+    }
+    if(Array.isArray(targetAcc.entries)){
+      const entMap = new Map((Array.isArray(entries) ? entries : []).map(x => [String(x.id), x]));
+      targetAcc.entries.forEach(te => { if(te && te.id && !entMap.has(String(te.id))){ entMap.set(String(te.id), te); changed = true; } });
+      if(changed) entries = Array.from(entMap.values());
+    }
+
+    if(changed){
+      localStorage.setItem('milkbook_permanent_accounts_v2', r.value);
+      if(typeof persistData === 'function') persistData();
+      if(typeof pushToFirestore === 'function') pushToFirestore(false);
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+      if(!silent && typeof toast === 'function') toast('14 Dec entries recovered & synced!');
+    }
+    return changed;
+  } catch(e){ console.warn('Native recovery note:', e); return false; }
+};
+
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(function(){ window.recoverFromNativeVault(true); }, 900);
+});
+</script>
+<script>
+(function initPermanentAntiWipeEngine(){
+  const DB_KEY = 'milkbook_permanent_accounts_v2';
+
+  function getPhone10(){
+    try {
+      const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      if(sess && sess.mobile) return String(sess.mobile).replace(/\D/g,'').slice(-10);
+      if(typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) return String(dairyInfo.phone).replace(/\D/g,'').slice(-10);
+      const vk = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      const d = vk.replace(/\D/g,'');
+      if(d.length >= 10) return d.slice(-10);
+    } catch(e){}
+    return '';
+  }
+
+  function mergeListsById(listA, listB){
+    const map = new Map();
+    (Array.isArray(listA) ? listA : []).forEach(item => { if(item && item.id != null) map.set(String(item.id), item); });
+    (Array.isArray(listB) ? listB : []).forEach(item => { if(item && item.id != null) map.set(String(item.id), item); });
+    return Array.from(map.values());
+  }
+
+  // Save current state simultaneously to Active Vault, Master DB, and Native Capacitor Preferences
+  window.syncAllVaultsSafely = async function(){
+    try {
+      const vKey = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      if(!vKey) return;
+      const curState = (typeof getSerializableState === 'function') ? getSerializableState() : JSON.parse(localStorage.getItem(vKey) || '{}');
+      if(!curState || typeof curState !== 'object') return;
+
+      localStorage.setItem(vKey, JSON.stringify(curState));
+
+      const m10 = getPhone10();
+      if(m10.length === 10){
+        let all = {};
+        try { all = JSON.parse(localStorage.getItem(DB_KEY) || '{}') || {}; } catch(e){}
+        const accKey = 'mob_' + m10;
+        const prev = all[accKey] || {};
+        all[accKey] = {
+          dairyInfo: (curState.dairyInfo && curState.dairyInfo.name) ? curState.dairyInfo : (prev.dairyInfo || null),
+          customers: mergeListsById(prev.customers, curState.customers),
+          entries: mergeListsById(prev.entries, curState.entries),
+          packetSales: mergeListsById(prev.packetSales, curState.packetSales),
+          variants: mergeListsById(prev.variants, curState.variants),
+          payments: Object.assign({}, prev.payments || {}, curState.payments || {}),
+          paymentHistory: mergeListsById(prev.paymentHistory, curState.paymentHistory),
+          customerHolidays: mergeListsById(prev.customerHolidays, curState.customerHolidays),
+          updatedAt: Date.now()
+        };
+        const allStr = JSON.stringify(all);
+        localStorage.setItem(DB_KEY, allStr);
+        if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+          await Capacitor.Plugins.Preferences.set({ key: DB_KEY, value: allStr });
+        }
+      }
+    } catch(e){}
+  };
+
+  // On every app start/update: merge Native Capacitor Preferences + Local Vault without ever losing newer entries
+  async function reconcileOnBoot(){
+    try {
+      const vKey = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      const m10 = getPhone10();
+      if(!vKey || m10.length !== 10) return;
+
+      let localVault = {};
+      try { localVault = JSON.parse(localStorage.getItem(vKey) || '{}') || {}; } catch(e){}
+
+      let nativeAll = {};
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+        const r = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
+        if(r && r.value) nativeAll = JSON.parse(r.value) || {};
+      }
+      let localAll = {};
+      try { localAll = JSON.parse(localStorage.getItem(DB_KEY) || '{}') || {}; } catch(e){}
+
+      const accKey = 'mob_' + m10;
+      const nAcc = nativeAll[accKey] || {};
+      const lAcc = localAll[accKey] || {};
+
+      const mergedCustomers   = mergeListsById(mergeListsById(nAcc.customers, lAcc.customers), localVault.customers);
+      const mergedEntries     = mergeListsById(mergeListsById(nAcc.entries, lAcc.entries), localVault.entries);
+      const mergedPacketSales = mergeListsById(mergeListsById(nAcc.packetSales, lAcc.packetSales), localVault.packetSales);
+      const baseVariants      = (Array.isArray(variants) && variants.length) ? variants : [];
+      const mergedVariants    = mergeListsById(mergeListsById(mergeListsById(baseVariants, nAcc.variants), lAcc.variants), localVault.variants);
+      if(!mergedVariants.some(v => String(v.name||'').toLowerCase() === 'sss')){
+        mergedVariants.push({ id: 'v_sss_22', name: 'sss', sub: 'Custom Packet', size: '500 ml', price: 22, icon: 'fa-bottle-water', color: 'bg-indigo-50 text-indigo-600' });
+      }
+      const mergedDairy       = (localVault.dairyInfo && localVault.dairyInfo.name) ? localVault.dairyInfo : ((nAcc.dairyInfo && nAcc.dairyInfo.name) ? nAcc.dairyInfo : lAcc.dairyInfo);
+
+      localVault.dairyInfo   = mergedDairy || localVault.dairyInfo;
+      localVault.customers   = mergedCustomers;
+      localVault.entries     = mergedEntries;
+      localVault.packetSales = mergedPacketSales;
+      localVault.variants    = mergedVariants;
+      localStorage.setItem(vKey, JSON.stringify(localVault));
+      if(typeof loadSavedData === 'function') loadSavedData();
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+      if(false){
+        if(typeof loadSavedData === 'function') loadSavedData();
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+        if(typeof renderDashboard === 'function') renderDashboard();
+        if(typeof renderCustomers === 'function') renderCustomers();
+        if(typeof renderBilling === 'function') renderBilling();
+        if(typeof renderReports === 'function') renderReports();
+      }
+      await window.syncAllVaultsSafely();
+    } catch(e){}
+  }
+
+  // Wrap persistData once cleanly
+  if(typeof window.persistData === 'function' && !window.persistData._permWrapped){
+    const origPersist = window.persistData;
+    window.persistData = function(){
+      const res = origPersist.apply(this, arguments);
+      window.syncAllVaultsSafely();
+      return res;
+    };
+    window.persistData._permWrapped = true;
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(reconcileOnBoot, 500);
+  });
+})();
+</script>
+<dialog id="pkMultiBulkDlg" class="rounded-3xl p-0 w-[92%] max-w-sm border-0 shadow-2xl backdrop:bg-slate-900/50">
+  <div class="p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="font-extrabold text-[15px] text-slate-800">Bulk Packet Entry</div>
+        <div id="pkMbCustName" class="text-[11.5px] font-bold text-blue-600">Customer</div>
+      </div>
+      <button type="button" onclick="document.getElementById('pkMultiBulkDlg').close()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <input type="hidden" id="pkMbCustId" value=""/>
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">From Date</label>
+        <input type="date" id="pkMbFrom" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[12px] font-bold"/>
+      </div>
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">To Date</label>
+        <input type="date" id="pkMbTo" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[12px] font-bold"/>
+      </div>
+    </div>
+    <div>
+      <label class="text-[10.5px] font-bold text-slate-500">Packet Variant</label>
+      <select id="pkMbVariant" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[12.5px] font-bold text-slate-700"></select>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">Morning Packets (AM)</label>
+        <input type="number" min="0" step="1" id="pkMbAM" value="1" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[13px] font-extrabold"/>
+      </div>
+      <div>
+        <label class="text-[10.5px] font-bold text-slate-500">Evening Packets (PM)</label>
+        <input type="number" min="0" step="1" id="pkMbPM" value="0" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[13px] font-extrabold"/>
+      </div>
+    </div>
+    <button type="button" onclick="savePkMultiBulk()" class="w-full bg-blue-600 text-white font-extrabold text-[13px] py-2.5 rounded-xl shadow-md">Save Bulk Packet Entries</button>
+  </div>
+</dialog>
+<script>
+(function hookCustomerBulkForPacked(){
+  window.addEventListener('load', () => {
+    const origOpenBulk = window.openBulkDialog;
+    window.openBulkDialog = function(custId){
+      if(typeof mode !== 'undefined' && mode === 'packed'){
+        const c = custById(custId);
+        if(!c) return;
+        document.getElementById('pkMbCustId').value = c.id;
+        document.getElementById('pkMbCustName').textContent = `${c.name} (#${c.card})`;
+        const dIso = (typeof todayISO !== 'undefined') ? todayISO : new Date().toISOString().slice(0,10);
+        document.getElementById('pkMbFrom').value = dIso;
+        document.getElementById('pkMbTo').value = dIso;
+        const sel = document.getElementById('pkMbVariant');
+        sel.innerHTML = (variants || []).map(v => `<option value="${v.id}">${v.name} (${v.size}) — ₹${v.price}</option>`).join('');
+        document.getElementById('pkMultiBulkDlg')?.showModal();
+        return;
+      }
+      if(typeof origOpenBulk === 'function') return origOpenBulk.apply(this, arguments);
+    };
+  });
+
+  window.savePkMultiBulk = function(){
+    const rawId = document.getElementById('pkMbCustId')?.value;
+    const custId = isNaN(Number(rawId)) ? rawId : Number(rawId);
+    const fromStr = document.getElementById('pkMbFrom')?.value;
+    const toStr = document.getElementById('pkMbTo')?.value;
+    const vid = document.getElementById('pkMbVariant')?.value;
+    const amQ = Math.max(0, parseInt(document.getElementById('pkMbAM')?.value || '0', 10) || 0);
+    const pmQ = Math.max(0, parseInt(document.getElementById('pkMbPM')?.value || '0', 10) || 0);
+    if(!fromStr || !toStr || !vid || (amQ <= 0 && pmQ <= 0)){ toast('Sahi date aur packet qty bharein','fa-triangle-exclamation'); return; }
+
+    let cur = new Date(fromStr + 'T00:00:00');
+    const end = new Date(toStr + 'T00:00:00');
+    let count = 0;
+    while(cur <= end && count < 120){
+      const iso = cur.toISOString().slice(0,10);
+      if(amQ > 0){
+        const idx = packetSales.findIndex(p => p.cust == custId && p.date === iso && p.shift === 'AM' && String(p.variant) === String(vid));
+        if(idx >= 0) packetSales[idx].qty = amQ;
+        else packetSales.push({ id: Date.now() + count*2, cust: custId, date: iso, shift: 'AM', variant: vid, qty: amQ });
+      }
+      if(pmQ > 0){
+        const idx = packetSales.findIndex(p => p.cust == custId && p.date === iso && p.shift === 'PM' && String(p.variant) === String(vid));
+        if(idx >= 0) packetSales[idx].qty = pmQ;
+        else packetSales.push({ id: Date.now() + count*2 + 1, cust: custId, date: iso, shift: 'PM', variant: vid, qty: pmQ });
+      }
+      cur.setDate(cur.getDate() + 1);
+      count++;
+    }
+    if(typeof persistData === 'function') persistData();
+    document.getElementById('pkMultiBulkDlg')?.close();
+    if(typeof renderDashboard === 'function') renderDashboard();
+    if(typeof renderCustomers === 'function') renderCustomers();
+    if(typeof renderBilling === 'function') renderBilling();
+    if(typeof renderReports === 'function') renderReports();
+    toast(`${count} din ki packet bulk entry save ho gayi ✓`);
+  };
 })();
 </script>
 </body></html>
