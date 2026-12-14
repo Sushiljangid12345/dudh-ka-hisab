@@ -13,4 +13,4 @@ MilkBook respects your privacy and protects the dairy and customer records you e
 We do not sell or share your data with third parties. You can delete any customer, entry, or clear app data anytime from inside the app or Android Settings.
 
 ## Contact
-Email: sushiljangid12345@gmail.com
+Email: sushiljangid570@gmail.com
