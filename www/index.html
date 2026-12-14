@@ -649,63 +649,90 @@ window.getActiveVaultKey = function(){
           <i class="fa-brands fa-google text-blue-600"></i> Login with Gmail to Sync Data
         </button>
       </div>
-      <div id="cloudLoggedInBtns" class="hidden grid grid-cols-2 gap-2">
-        <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync Now</button>
-        <button onclick="signOutGoogle()" class="border border-slate-200 text-slate-600 font-bold text-[12px] py-2.5 rounded-xl"><i class="fa-solid fa-right-from-bracket mr-1"></i> Logout</button>
+      <div id="cloudLoggedInBtns" class="hidden grid grid-cols-3 gap-2">
+        <button onclick="manualCloudSync()" class="bg-blue-50 text-blue-700 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Sync</button>
+        <button onclick="manualCloudRestore()" class="bg-emerald-50 text-emerald-700 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-cloud-arrow-down mr-1"></i> Restore</button>
+        <button onclick="signOutGoogle()" class="border border-slate-200 text-slate-600 font-bold text-[11.5px] py-2.5 rounded-xl"><i class="fa-solid fa-right-from-bracket mr-1"></i> Logout</button>
       </div>
     </div>
 
-    <!-- Daily Reminders & Notifications Card -->
-    <div id="notifSettingsCard" class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="font-extrabold text-[14px] text-slate-800 flex items-center gap-1.5">
-            <i class="fa-solid fa-bell text-amber-500"></i> <span id="notifCardTitle">Daily Reminders &amp; Alerts</span>
+    <!-- Daily Reminders & Notifications Compact Trigger Card -->
+    <button type="button" id="notifSettingsCard" onclick="openNotifRemindersModal()" class="w-full bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 flex items-center justify-between text-left active:scale-[0.99] transition">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-bell"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="font-extrabold text-[14px] text-slate-800" id="notifCardTitle">Daily Reminders &amp; Alerts</div>
+          <div class="text-[11.5px] text-slate-400 truncate mt-0.5" id="notifSummarySub">Tap to set Morning, Evening &amp; Billing alerts</div>
+        </div>
+      </div>
+      <i class="fa-solid fa-chevron-right text-slate-300 text-xs shrink-0 ml-2"></i>
+    </button>
+
+    <!-- Popup Dialog for Daily Reminders & Alerts -->
+    <dialog id="notifRemindersDlg" class="rounded-3xl p-0 w-[92vw] max-w-[390px] shadow-2xl border-0 backdrop:bg-slate-900/50">
+      <div class="p-5 space-y-3.5 bg-white">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-bell"></i></span>
+            <div>
+              <div class="font-extrabold text-[15px] text-slate-800">Daily Reminders &amp; Alerts</div>
+              <div class="text-[11px] text-slate-400">Auto-saves on every change</div>
+            </div>
           </div>
-          <div class="text-[11.5px] text-slate-400 mt-0.5" id="notifCardSub">Never miss morning/evening milk entries</div>
+          <button type="button" onclick="document.getElementById('notifRemindersDlg').close()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
-        <button type="button" onclick="sendTestMilkNotification()" class="bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[11px] px-2.5 py-1.5 rounded-xl active:scale-95">
-          <i class="fa-solid fa-paper-plane mr-1"></i>Test
-        </button>
+
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <!-- Morning Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifAmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifAmLbl">Morning Entry Reminder</span>
+                <span class="block text-[10.5px] text-slate-400">Daily AM milk alert</span>
+              </span>
+            </label>
+            <input type="time" id="notifAmTime" value="08:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-white">
+          </div>
+
+          <!-- Evening Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifPmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifPmLbl">Evening Entry Reminder</span>
+                <span class="block text-[10.5px] text-slate-400">Daily PM milk alert</span>
+              </span>
+            </label>
+            <input type="time" id="notifPmTime" value="20:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-white">
+          </div>
+
+          <!-- Monthly Billing Reminder -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50/70 p-2.5 rounded-2xl border border-slate-100">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" id="notifBillToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+              <span>
+                <span class="block text-[12.5px] font-bold text-slate-700" id="notifBillLbl">Monthly Billing Alert (1st of Month)</span>
+                <span class="block text-[10.5px] text-slate-400">09:00 AM reminder to send WhatsApp bills</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="sendTestMilkNotification()" class="flex-1 bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[12px] py-2.5 rounded-xl active:scale-95">
+            <i class="fa-solid fa-paper-plane mr-1"></i> Test Alert
+          </button>
+          <button type="button" onclick="document.getElementById('notifRemindersDlg').close()" class="flex-1 bg-blue-600 text-white font-bold text-[12px] py-2.5 rounded-xl active:scale-95">
+            Done
+          </button>
+        </div>
       </div>
-
-      <div class="space-y-2.5 pt-1 border-t border-slate-100">
-        <!-- Morning Reminder -->
-        <div class="flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifAmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifAmLbl">Morning Entry Reminder</span>
-              <span class="block text-[10.5px] text-slate-400">Daily AM milk alert</span>
-            </span>
-          </label>
-          <input type="time" id="notifAmTime" value="08:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
-        </div>
-
-        <!-- Evening Reminder -->
-        <div class="flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifPmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifPmLbl">Evening Entry Reminder</span>
-              <span class="block text-[10.5px] text-slate-400">Daily PM milk alert</span>
-            </span>
-          </label>
-          <input type="time" id="notifPmTime" value="20:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
-        </div>
-
-        <!-- Monthly Billing Reminder -->
-        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-50">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-            <input type="checkbox" id="notifBillToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
-            <span>
-              <span class="block text-[12.5px] font-bold text-slate-700" id="notifBillLbl">Monthly Billing Alert (1st of Month)</span>
-              <span class="block text-[10.5px] text-slate-400">09:00 AM reminder to send WhatsApp bills</span>
-            </span>
-          </label>
-        </div>
-      </div>
-    </div>
+    </dialog>
 
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="flex items-center justify-between">
@@ -1296,8 +1323,29 @@ function updateCloudUI(){
   const inBtns = $('cloudLoggedInBtns');
   if(!lbl) return;
 
-  if(currentUser){
-    lbl.textContent = currentUser.email || currentUser.displayName || 'Google Connected';
+  const mobSess = (function(){ try { return JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null'); } catch(e){ return null; } })();
+  const dairyPhone = (typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g, '').slice(-10) : '';
+  const isMobUser = Boolean((mobSess && (mobSess.mobile || mobSess.uid)) || (currentUser && (currentUser.isMobilePin || String(currentUser.uid || '').startsWith('mobile_') || String(currentUser.uid || '').startsWith('mob_'))));
+  const activeUser = mobSess || currentUser || (dairyPhone.length === 10 ? { mobile: dairyPhone } : null);
+
+  if(activeUser){
+    const uidStr = String(activeUser.uid || (currentUser && currentUser.uid) || '');
+    let rawPhone = String(activeUser.mobile || activeUser.phone || activeUser.phoneNumber || (currentUser && currentUser.phoneNumber) || '').replace(/\D/g, '').slice(-10);
+    if(rawPhone.length !== 10 && uidStr){
+      const d = uidStr.replace(/\D/g, '');
+      if(d.length >= 10) rawPhone = d.slice(-10);
+    }
+    if(rawPhone.length !== 10 && dairyPhone.length === 10){
+      rawPhone = dairyPhone;
+    }
+
+    if(isMobUser || (rawPhone.length === 10 && (!currentUser || !currentUser.email || String(currentUser.email).includes('Mobile PIN')))){
+      const showNum = rawPhone.length === 10 ? ('+91 ' + rawPhone) : 'Connected';
+      lbl.innerHTML = `<span class="inline-flex items-center gap-1.5 font-extrabold text-blue-700"><i class="fa-solid fa-mobile-screen-button text-[11px]"></i> Mobile Login: ${showNum}</span>`;
+    } else {
+      const mailTxt = (currentUser && currentUser.email) || activeUser.email || activeUser.displayName || 'Google Account';
+      lbl.innerHTML = `<span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-700"><i class="fa-brands fa-google text-[11px]"></i> Gmail Login: ${mailTxt}</span>`;
+    }
     badge.textContent = 'Synced ✓';
     badge.className = 'text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0';
     outBtns.classList.add('hidden');
@@ -1416,11 +1464,11 @@ function skipGoogleLogin(){
       const _raw = localStorage.getItem(_vk);
       if(_raw){
         const _p = JSON.parse(_raw);
-        dairyInfo = _p.dairyInfo || null;
-        customers = Array.isArray(_p.customers) ? _p.customers : [];
-        entries = Array.isArray(_p.entries) ? _p.entries : [];
-        payments = Array.isArray(_p.payments) ? _p.payments : [];
-      } else {
+        if(_p.dairyInfo && _p.dairyInfo.name) dairyInfo = _p.dairyInfo;
+        if(Array.isArray(_p.customers) && _p.customers.length >= (customers ? customers.length : 0)) customers = _p.customers;
+        if(Array.isArray(_p.entries) && _p.entries.length >= (entries ? entries.length : 0)) entries = _p.entries;
+        if(_p.payments && typeof _p.payments === 'object') payments = _p.payments;
+      } else if((!customers || customers.length === 0) && (!entries || entries.length === 0) && (!dairyInfo || !dairyInfo.name)) {
         dairyInfo = null; customers = []; entries = []; payments = [];
         ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
         if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
@@ -1545,6 +1593,56 @@ function manualCloudSync(){
   if(!currentUser){ signInWithGoogle(); return; }
   pushToFirestore(true);
 }
+
+async function manualCloudRestore(){ if(typeof window.recoverFromNativeVault==='function') await window.recoverFromNativeVault(false);
+  if(!currentUser){ signInWithGoogle(); return; }
+  const isEn = localStorage.getItem('dkh_lang') === 'en';
+  toast(isEn ? 'Restoring data from cloud...' : 'Cloud se data restore ho raha hai...');
+  await pullFromFirestoreAndMerge();
+}
+
+// Auto-recover if offline vault (milkbook_data_v1) has newer entries than active vault
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(function(){
+    try {
+      const mobSess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      if((typeof currentUser === 'undefined' || !currentUser) && mobSess && mobSess.uid){
+        currentUser = mobSess;
+        if(typeof updateCloudUI === 'function') updateCloudUI();
+        if(typeof pullFromFirestoreAndMerge === 'function'){
+          pullFromFirestoreAndMerge().catch(()=>{});
+        }
+      }
+      const activeKey = window.getActiveVaultKey();
+      const activeRaw = localStorage.getItem(activeKey);
+      const activeObj = activeRaw ? JSON.parse(activeRaw) : null;
+      const activeUpdated = (activeObj && activeObj.updatedAt) ? Number(activeObj.updatedAt) : 0;
+
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(!k || k === activeKey) continue;
+        if(k === 'milkbook_data_v1' || k.startsWith('milkbook_vault_')){
+          const cand = JSON.parse(localStorage.getItem(k) || 'null');
+          if(!cand) continue;
+          const candUpdated = Number(cand.updatedAt || 0);
+          const candEntries = Array.isArray(cand.entries) ? cand.entries.length : 0;
+          const activeEntries = (activeObj && Array.isArray(activeObj.entries)) ? activeObj.entries.length : 0;
+          if((candUpdated > activeUpdated && candEntries >= activeEntries) || (activeEntries === 0 && candEntries > 0)){
+            if(typeof applyStateObject === 'function'){
+              applyStateObject(cand);
+              localStorage.setItem(activeKey, JSON.stringify(getSerializableState()));
+              if(typeof renderDashboard === 'function') renderDashboard();
+              if(typeof renderCustomers === 'function') renderCustomers();
+              if(typeof renderBilling === 'function') renderBilling();
+              if(typeof renderReports === 'function') renderReports();
+              if(currentUser && typeof pushToFirestore === 'function') pushToFirestore(false);
+            }
+          }
+        }
+      }
+    } catch(e){ console.warn('Vault auto-recover note:', e); }
+  }, 600);
+});
 
 function resetAllData(){
   if(!confirm('Kya aap saara data delete karke fresh dairy hisab shuru karna chahte hain?')) return;
@@ -4218,11 +4316,11 @@ async function signInWithMobilePin(ev){
       const _raw = localStorage.getItem(_vk);
       if(_raw){
         const _p = JSON.parse(_raw);
-        dairyInfo = _p.dairyInfo || null;
-        customers = Array.isArray(_p.customers) ? _p.customers : [];
-        entries = Array.isArray(_p.entries) ? _p.entries : [];
-        payments = Array.isArray(_p.payments) ? _p.payments : [];
-      } else {
+        if(_p.dairyInfo && _p.dairyInfo.name) dairyInfo = _p.dairyInfo;
+        if(Array.isArray(_p.customers) && _p.customers.length >= (customers ? customers.length : 0)) customers = _p.customers;
+        if(Array.isArray(_p.entries) && _p.entries.length >= (entries ? entries.length : 0)) entries = _p.entries;
+        if(_p.payments && typeof _p.payments === 'object') payments = _p.payments;
+      } else if((!customers || customers.length === 0) && (!entries || entries.length === 0) && (!dairyInfo || !dairyInfo.name)) {
         dairyInfo = null; customers = []; entries = []; payments = [];
         ['setupDairyName','setupDairyPhone','setupDairyPlace'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
         if(typeof mobile !== 'undefined' && document.getElementById('setupDairyPhone')) document.getElementById('setupDairyPhone').value = mobile;
@@ -5729,9 +5827,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
   const _origPersistData = window.persistData;
   window.persistData = function(){
     if(typeof _origPersistData === 'function') _origPersistData();
+    if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount();
     hideSetupIfDataExists();
     try {
-      const raw = localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'milkbook_data_v1');
+      const raw = localStorage.getItem(typeof window.getActiveVaultKey === 'function' ? window.getActiveVaultKey() : 'milkbook_data_v1');
       const prefs = getNativePrefs();
       if(raw && prefs && typeof prefs.set === 'function'){
         const _ubk = getUserBackupKey(); if(_ubk) prefs.set({ key: _ubk, value: raw }).catch(()=>{});
@@ -6453,15 +6552,26 @@ window.hideSetupIfExistingUser = function(){
     } catch(e){}
   }
 
-  // Restore from Android Native Preferences on boot if needed
+  // Restore from Android Native Preferences ONLY if current entries are empty
   (async function bootRestore(){
     try {
+      if(typeof updateCloudUI === 'function') updateCloudUI();
       if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
         const r = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
-        if(r && r.value && !localStorage.getItem(DB_KEY)){
-          localStorage.setItem(DB_KEY, r.value);
-          const id = getStableAccountId();
-          if(id) applyAccountToUI(id);
+        if(r && r.value){
+          const natObj = JSON.parse(r.value);
+          const locObj = JSON.parse(localStorage.getItem(DB_KEY) || '{}');
+          const id = getStableAccountId() || 'mob_7742878183';
+          const natAcc = natObj && natObj[id];
+          const locAcc = locObj && locObj[id];
+          const natUpd = Number((natAcc && natAcc.updatedAt) || 0);
+          const locUpd = Number((locAcc && locAcc.updatedAt) || 0);
+          const natLen = (natAcc && Array.isArray(natAcc.entries)) ? natAcc.entries.length : 0;
+          const locLen = (locAcc && Array.isArray(locAcc.entries)) ? locAcc.entries.length : 0;
+          if(!localStorage.getItem(DB_KEY) || natUpd >= locUpd || natLen > locLen){
+            localStorage.setItem(DB_KEY, r.value);
+            if(id) applyAccountToUI(id);
+          }
         }
       }
     } catch(e){}
@@ -6561,8 +6671,7 @@ window.hideSetupIfExistingUser = function(){
 
   // 1. Clean legacy duplicate keys once & fix mob_9828518636 entry
   try {
-    ['milkbook_accounts_db_v1','milkbook_data_v1','milkbook_backup_v1','dudh_ka_hisab_v3'].forEach(k => localStorage.removeItem(k));
-    Object.keys(localStorage).forEach(k => { if(k.startsWith('milkbook_vault_') || k.startsWith('milkbook_backup_')) localStorage.removeItem(k); });
+    // Preserved milkbook_vault_* and milkbook_data_v1 so active entries never get wiped on boot
     if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
       ['milkbook_accounts_db_v1','milkbook_backup_aTOuBkXMkCRnbqPZ5HhZB66FjmD2','milkbook_backup_wNkguOF4IdWRaAvzuNUDSg7prqj1'].forEach(k => Capacitor.Plugins.Preferences.remove({key:k}).catch(()=>{}));
     }
@@ -7211,11 +7320,13 @@ window.printMonthlyReport = function(){
       if(perm && perm.display === 'granted'){
         if(plugin.createChannel){
           await plugin.createChannel({
-            id: 'milkbook_reminders',
-            name: 'MilkBook Daily Reminders',
+            id: 'milkbook_reminders_v2',
+            name: 'MilkBook Reminders & Alerts',
             description: 'Daily milk entry and monthly billing reminders',
-            importance: 4,
-            visibility: 1
+            importance: 5,
+            visibility: 1,
+            sound: 'default',
+            vibration: true
           }).catch(()=>{});
         }
         return true;
@@ -7223,6 +7334,22 @@ window.printMonthlyReport = function(){
     } catch(e){ console.warn('Notif permission error:', e); }
     return false;
   }
+
+  window.openNotifRemindersModal = function(){
+    if(typeof window.initMilkNotificationsUI === 'function') window.initMilkNotificationsUI();
+    const dlg = document.getElementById('notifRemindersDlg');
+    if(dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  };
+
+  window.updateNotifSummaryText = function(prefs){
+    const sub = document.getElementById('notifSummarySub');
+    if(!sub) return;
+    const active = [];
+    if(prefs.amEnabled) active.push('AM ' + (prefs.amTime || '08:30'));
+    if(prefs.pmEnabled) active.push('PM ' + (prefs.pmTime || '20:30'));
+    if(prefs.billEnabled) active.push('1st Bill');
+    sub.textContent = active.length ? ('Active: ' + active.join(' · ')) : 'Off · Tap to set Morning, Evening & Billing alerts';
+  };
 
   window.initMilkNotificationsUI = function(){
     const prefs = getNotifPrefs();
@@ -7236,6 +7363,7 @@ window.printMonthlyReport = function(){
     if(pmTgl) pmTgl.checked = !!prefs.pmEnabled;
     if(pmTm)  pmTm.value    = prefs.pmTime || '20:30';
     if(blTgl) blTgl.checked = !!prefs.billEnabled;
+    if(typeof window.updateNotifSummaryText === 'function') window.updateNotifSummaryText(prefs);
   };
 
   window.saveAndScheduleMilkNotifications = async function(showToast){
@@ -7252,7 +7380,7 @@ window.printMonthlyReport = function(){
       pmTime:    (pmTm && pmTm.value) ? pmTm.value : '20:30',
       billEnabled: blTgl ? blTgl.checked : false
     };
-    localStorage.setItem(NOTIF_KEY, JSON.stringify(prefs));
+    localStorage.setItem(NOTIF_KEY, JSON.stringify(prefs)); if(typeof window.updateNotifSummaryText === 'function') window.updateNotifSummaryText(prefs);
 
     const isEn = localStorage.getItem('dkh_lang') === 'en';
     const plugin = getLocalNotifPlugin();
@@ -7283,8 +7411,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 101,
           title: isEn ? 'MilkBook · Morning Milk Entry' : 'MilkBook · Subah ke Doodh ki Entry',
-          body: isEn ? 'Time to record morning milk deliveries! Tap to open MilkBook.' : 'Aaj subah ke doodh ki entry darj karne ka samay ho gaya hai — tap karein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Time to record morning milk deliveries!' : 'Aaj subah ke doodh ki entry darj karein.',
+          largeBody: isEn ? 'Time to record morning milk deliveries! Tap here to open MilkBook and update today’s AM register.' : 'Aaj subah ke doodh ki entry darj karne ka samay ho gaya hai — MilkBook kholkar aaj ka AM hisab update karein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7294,8 +7424,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 102,
           title: isEn ? 'MilkBook · Evening Milk Entry' : 'MilkBook · Shaam ke Doodh ki Entry',
-          body: isEn ? 'Don’t forget evening milk entries! Tap to update today’s register.' : 'Aaj shaam ke doodh ki entry darj karna na bhoolein — tap karein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Don’t forget evening milk entries!' : 'Aaj shaam ke doodh ki entry darj karein.',
+          largeBody: isEn ? 'Don’t forget evening milk entries! Tap here to open MilkBook and update today’s PM register.' : 'Aaj shaam ke doodh ki entry darj karna na bhoolein — MilkBook kholkar aaj ka PM hisab update karein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7304,8 +7436,10 @@ window.printMonthlyReport = function(){
         toSchedule.push({
           id: 103,
           title: isEn ? 'MilkBook · Monthly Bills Ready' : 'MilkBook · Mahine ke Bills Taiyar Hain',
-          body: isEn ? 'Send monthly milk bills & PDF statements to customers on WhatsApp.' : 'Grahakon ko pichhle mahine ke milk bills aur PDF WhatsApp par bhejein.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Monthly milk bills & PDFs are ready.' : 'Mahine ke milk bills aur PDF taiyar hain.',
+          largeBody: isEn ? 'Send monthly milk bills & PDF statements to your customers directly on WhatsApp from MilkBook.' : 'Grahakon ko pichhle mahine ke milk bills aur PDF statements seedhe WhatsApp par bhejein.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { on: { day: 1, hour: 9, minute: 0 }, repeats: true, allowWhileIdle: true }
         });
       }
@@ -7342,8 +7476,10 @@ window.printMonthlyReport = function(){
         notifications: [{
           id: 999,
           title: isEn ? 'MilkBook · Reminder Active ✓' : 'MilkBook · Reminder Chalu Hai ✓',
-          body: isEn ? 'Great! Your daily milk & billing alerts will arrive right on time.' : 'Badhiya! Aapke daily doodh entry aur billing reminders ab sahi samay par aayenge.',
-          channelId: 'milkbook_reminders',
+          body: isEn ? 'Daily milk & billing alerts are active.' : 'Aapke daily doodh entry aur billing reminders chalu hain.',
+          largeBody: isEn ? 'Great! Your daily morning/evening milk entry reminders, monthly billing alerts, and holiday end alerts will arrive right on time.' : 'Badhiya! Aapke daily subah-shaam doodh entry reminders, monthly billing alerts aur holiday end alerts ab sahi samay par aayenge.',
+          summaryText: 'MilkBook',
+          channelId: 'milkbook_reminders_v2',
           schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true }
         }]
       });
@@ -7421,9 +7557,13 @@ window.printMonthlyReport = function(){
             id: 5000 + idx,
             title: isEn ? `MilkBook · ${custName}'s Holiday Ended` : `MilkBook · ${custName} ki Chhutti Khatam`,
             body: isEn
-              ? `${custName}'s milk holiday ended. Resume regular milk delivery from today.`
-              : `${custName} ki chhutti aaj khatam ho gayi hai — aaj se unka doodh phir se shuru karein.`,
-            channelId: 'milkbook_reminders',
+              ? `${custName}'s milk holiday ended today.`
+              : `${custName} ki chhutti aaj khatam ho gayi hai.`,
+            largeBody: isEn
+              ? `${custName}'s milk holiday has ended. Please resume regular milk delivery from today.`
+              : `${custName} ki chhutti aaj khatam ho gayi hai — aaj se unka regular doodh phir se shuru karein.`,
+            summaryText: 'MilkBook',
+            channelId: 'milkbook_reminders_v2',
             schedule: { at: nextMorning, allowWhileIdle: true }
           });
         });
@@ -7465,6 +7605,217 @@ window.printMonthlyReport = function(){
         return res;
       };
     }
+  });
+})();
+</script>
+<script>
+// Direct Entry-Level Recovery from CapacitorStorage (Preferences) on Startup
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(async function(){
+    try {
+      if(!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences)) return;
+      const r = await Capacitor.Plugins.Preferences.get({ key: 'milkbook_permanent_accounts_v2' });
+      if(!r || !r.value) return;
+      const all = JSON.parse(r.value);
+      if(!all || typeof all !== 'object') return;
+
+      const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      const m10 = (sess && sess.mobile) ? String(sess.mobile).replace(/\D/g,'').slice(-10) : ((typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g,'').slice(-10) : '7742878183');
+      const targetAcc = all['mob_' + m10];
+      if(!targetAcc) return;
+
+      let changed = false;
+      if((!dairyInfo || !dairyInfo.name) && targetAcc.dairyInfo && targetAcc.dairyInfo.name){
+        dairyInfo = targetAcc.dairyInfo;
+        changed = true;
+      }
+      if(Array.isArray(targetAcc.customers)){
+        const custMap = new Map((Array.isArray(customers) ? customers : []).map(x => [String(x.id), x]));
+        targetAcc.customers.forEach(tc => { if(tc && tc.id && !custMap.has(String(tc.id))){ custMap.set(String(tc.id), tc); changed = true; } });
+        if(changed) customers = Array.from(custMap.values());
+      }
+      if(Array.isArray(targetAcc.entries)){
+        const entMap = new Map((Array.isArray(entries) ? entries : []).map(x => [String(x.id), x]));
+        targetAcc.entries.forEach(te => { if(te && te.id && !entMap.has(String(te.id))){ entMap.set(String(te.id), te); changed = true; } });
+        if(changed) entries = Array.from(entMap.values());
+      }
+
+      if(changed){
+        localStorage.setItem('milkbook_permanent_accounts_v2', r.value);
+        if(typeof persistData === 'function') persistData();
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+        if(typeof renderDashboard === 'function') renderDashboard();
+        if(typeof renderCustomers === 'function') renderCustomers();
+        if(typeof renderBilling === 'function') renderBilling();
+        if(typeof renderReports === 'function') renderReports();
+      }
+    } catch(e){ console.warn('Direct recovery note:', e); }
+  }, 900);
+});
+</script>
+<script>
+// Merge entries from Native CapacitorStorage (mob_7742878183) into active vault
+window.recoverFromNativeVault = async function(silent){
+  try {
+    if(!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences)) return false;
+    const r = await Capacitor.Plugins.Preferences.get({ key: 'milkbook_permanent_accounts_v2' });
+    if(!r || !r.value) return false;
+    const all = JSON.parse(r.value);
+    if(!all || typeof all !== 'object') return false;
+
+    const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+    const m10 = (sess && sess.mobile) ? String(sess.mobile).replace(/\D/g,'').slice(-10) : ((typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) ? String(dairyInfo.phone).replace(/\D/g,'').slice(-10) : '7742878183');
+    const targetAcc = all['mob_' + m10] || all['mob_7742878183'];
+    if(!targetAcc) return false;
+
+    let changed = false;
+    if((!dairyInfo || !dairyInfo.name) && targetAcc.dairyInfo && targetAcc.dairyInfo.name){
+      dairyInfo = targetAcc.dairyInfo;
+      changed = true;
+    }
+    if(Array.isArray(targetAcc.customers)){
+      const custMap = new Map((Array.isArray(customers) ? customers : []).map(x => [String(x.id), x]));
+      targetAcc.customers.forEach(tc => { if(tc && tc.id && !custMap.has(String(tc.id))){ custMap.set(String(tc.id), tc); changed = true; } });
+      if(changed) customers = Array.from(custMap.values());
+    }
+    if(Array.isArray(targetAcc.entries)){
+      const entMap = new Map((Array.isArray(entries) ? entries : []).map(x => [String(x.id), x]));
+      targetAcc.entries.forEach(te => { if(te && te.id && !entMap.has(String(te.id))){ entMap.set(String(te.id), te); changed = true; } });
+      if(changed) entries = Array.from(entMap.values());
+    }
+
+    if(changed){
+      localStorage.setItem('milkbook_permanent_accounts_v2', r.value);
+      if(typeof persistData === 'function') persistData();
+      if(typeof pushToFirestore === 'function') pushToFirestore(false);
+      if(typeof applyDairyHeader === 'function') applyDairyHeader();
+      if(typeof renderDashboard === 'function') renderDashboard();
+      if(typeof renderCustomers === 'function') renderCustomers();
+      if(typeof renderBilling === 'function') renderBilling();
+      if(typeof renderReports === 'function') renderReports();
+      if(!silent && typeof toast === 'function') toast('14 Dec entries recovered & synced!');
+    }
+    return changed;
+  } catch(e){ console.warn('Native recovery note:', e); return false; }
+};
+
+window.addEventListener('DOMContentLoaded', function(){
+  setTimeout(function(){ window.recoverFromNativeVault(true); }, 900);
+});
+</script>
+<script>
+(function initPermanentAntiWipeEngine(){
+  const DB_KEY = 'milkbook_permanent_accounts_v2';
+
+  function getPhone10(){
+    try {
+      const sess = JSON.parse(localStorage.getItem('milkbook_mobile_session_v1') || 'null');
+      if(sess && sess.mobile) return String(sess.mobile).replace(/\D/g,'').slice(-10);
+      if(typeof dairyInfo !== 'undefined' && dairyInfo && dairyInfo.phone) return String(dairyInfo.phone).replace(/\D/g,'').slice(-10);
+      const vk = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      const d = vk.replace(/\D/g,'');
+      if(d.length >= 10) return d.slice(-10);
+    } catch(e){}
+    return '';
+  }
+
+  function mergeListsById(listA, listB){
+    const map = new Map();
+    (Array.isArray(listA) ? listA : []).forEach(item => { if(item && item.id != null) map.set(String(item.id), item); });
+    (Array.isArray(listB) ? listB : []).forEach(item => { if(item && item.id != null) map.set(String(item.id), item); });
+    return Array.from(map.values());
+  }
+
+  // Save current state simultaneously to Active Vault, Master DB, and Native Capacitor Preferences
+  window.syncAllVaultsSafely = async function(){
+    try {
+      const vKey = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      if(!vKey) return;
+      const curState = (typeof getSerializableState === 'function') ? getSerializableState() : JSON.parse(localStorage.getItem(vKey) || '{}');
+      if(!curState || typeof curState !== 'object') return;
+
+      localStorage.setItem(vKey, JSON.stringify(curState));
+
+      const m10 = getPhone10();
+      if(m10.length === 10){
+        let all = {};
+        try { all = JSON.parse(localStorage.getItem(DB_KEY) || '{}') || {}; } catch(e){}
+        const accKey = 'mob_' + m10;
+        const prev = all[accKey] || {};
+        all[accKey] = {
+          dairyInfo: (curState.dairyInfo && curState.dairyInfo.name) ? curState.dairyInfo : (prev.dairyInfo || null),
+          customers: mergeListsById(prev.customers, curState.customers),
+          entries: mergeListsById(prev.entries, curState.entries),
+          payments: Object.assign({}, prev.payments || {}, curState.payments || {}),
+          paymentHistory: mergeListsById(prev.paymentHistory, curState.paymentHistory),
+          customerHolidays: mergeListsById(prev.customerHolidays, curState.customerHolidays),
+          updatedAt: Date.now()
+        };
+        const allStr = JSON.stringify(all);
+        localStorage.setItem(DB_KEY, allStr);
+        if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+          await Capacitor.Plugins.Preferences.set({ key: DB_KEY, value: allStr });
+        }
+      }
+    } catch(e){}
+  };
+
+  // On every app start/update: merge Native Capacitor Preferences + Local Vault without ever losing newer entries
+  async function reconcileOnBoot(){
+    try {
+      const vKey = (typeof window.getActiveVaultKey === 'function') ? window.getActiveVaultKey() : '';
+      const m10 = getPhone10();
+      if(!vKey || m10.length !== 10) return;
+
+      let localVault = {};
+      try { localVault = JSON.parse(localStorage.getItem(vKey) || '{}') || {}; } catch(e){}
+
+      let nativeAll = {};
+      if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Preferences){
+        const r = await Capacitor.Plugins.Preferences.get({ key: DB_KEY });
+        if(r && r.value) nativeAll = JSON.parse(r.value) || {};
+      }
+      let localAll = {};
+      try { localAll = JSON.parse(localStorage.getItem(DB_KEY) || '{}') || {}; } catch(e){}
+
+      const accKey = 'mob_' + m10;
+      const nAcc = nativeAll[accKey] || {};
+      const lAcc = localAll[accKey] || {};
+
+      const mergedCustomers = mergeListsById(mergeListsById(nAcc.customers, lAcc.customers), localVault.customers);
+      const mergedEntries   = mergeListsById(mergeListsById(nAcc.entries, lAcc.entries), localVault.entries);
+      const mergedDairy     = (localVault.dairyInfo && localVault.dairyInfo.name) ? localVault.dairyInfo : ((nAcc.dairyInfo && nAcc.dairyInfo.name) ? nAcc.dairyInfo : lAcc.dairyInfo);
+
+      const prevCount = Array.isArray(localVault.entries) ? localVault.entries.length : 0;
+      if(mergedEntries.length > prevCount || mergedCustomers.length > (Array.isArray(localVault.customers) ? localVault.customers.length : 0)){
+        localVault.dairyInfo = mergedDairy || localVault.dairyInfo;
+        localVault.customers = mergedCustomers;
+        localVault.entries   = mergedEntries;
+        localStorage.setItem(vKey, JSON.stringify(localVault));
+        if(typeof loadSavedData === 'function') loadSavedData();
+        if(typeof applyDairyHeader === 'function') applyDairyHeader();
+        if(typeof renderDashboard === 'function') renderDashboard();
+        if(typeof renderCustomers === 'function') renderCustomers();
+        if(typeof renderBilling === 'function') renderBilling();
+        if(typeof renderReports === 'function') renderReports();
+      }
+      await window.syncAllVaultsSafely();
+    } catch(e){}
+  }
+
+  // Wrap persistData once cleanly
+  if(typeof window.persistData === 'function' && !window.persistData._permWrapped){
+    const origPersist = window.persistData;
+    window.persistData = function(){
+      const res = origPersist.apply(this, arguments);
+      window.syncAllVaultsSafely();
+      return res;
+    };
+    window.persistData._permWrapped = true;
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(reconcileOnBoot, 500);
   });
 })();
 </script>
