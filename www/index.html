@@ -655,6 +655,58 @@ window.getActiveVaultKey = function(){
       </div>
     </div>
 
+    <!-- Daily Reminders & Notifications Card -->
+    <div id="notifSettingsCard" class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-[14px] text-slate-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-bell text-amber-500"></i> <span id="notifCardTitle">Daily Reminders &amp; Alerts</span>
+          </div>
+          <div class="text-[11.5px] text-slate-400 mt-0.5" id="notifCardSub">Never miss morning/evening milk entries</div>
+        </div>
+        <button type="button" onclick="sendTestMilkNotification()" class="bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[11px] px-2.5 py-1.5 rounded-xl active:scale-95">
+          <i class="fa-solid fa-paper-plane mr-1"></i>Test
+        </button>
+      </div>
+
+      <div class="space-y-2.5 pt-1 border-t border-slate-100">
+        <!-- Morning Reminder -->
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+            <input type="checkbox" id="notifAmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+            <span>
+              <span class="block text-[12.5px] font-bold text-slate-700" id="notifAmLbl">Morning Entry Reminder</span>
+              <span class="block text-[10.5px] text-slate-400">Daily AM milk alert</span>
+            </span>
+          </label>
+          <input type="time" id="notifAmTime" value="08:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
+        </div>
+
+        <!-- Evening Reminder -->
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+            <input type="checkbox" id="notifPmToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+            <span>
+              <span class="block text-[12.5px] font-bold text-slate-700" id="notifPmLbl">Evening Entry Reminder</span>
+              <span class="block text-[10.5px] text-slate-400">Daily PM milk alert</span>
+            </span>
+          </label>
+          <input type="time" id="notifPmTime" value="20:30" onchange="saveAndScheduleMilkNotifications(true)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-[12px] font-bold text-slate-700 bg-slate-50">
+        </div>
+
+        <!-- Monthly Billing Reminder -->
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-50">
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+            <input type="checkbox" id="notifBillToggle" onchange="saveAndScheduleMilkNotifications(true)" class="w-4 h-4 accent-blue-600 rounded">
+            <span>
+              <span class="block text-[12.5px] font-bold text-slate-700" id="notifBillLbl">Monthly Billing Alert (1st of Month)</span>
+              <span class="block text-[10.5px] text-slate-400">09:00 AM reminder to send WhatsApp bills</span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
     <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2.5">
       <div class="flex items-center justify-between">
         <div>
@@ -7128,6 +7180,292 @@ window.printMonthlyReport = function(){
   }
   document.addEventListener('DOMContentLoaded', enhanceBillDialog);
   setTimeout(enhanceBillDialog, 300);
+})();
+</script>
+<script>
+/* ================= MILKBOOK LOCAL NOTIFICATIONS & REMINDERS ================= */
+(function(){
+  const NOTIF_KEY = 'milkbook_notif_prefs_v1';
+
+  function getLocalNotifPlugin(){
+    try {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) ? window.Capacitor.Plugins.LocalNotifications : null;
+    } catch(e){ return null; }
+  }
+
+  function getNotifPrefs(){
+    try {
+      const saved = JSON.parse(localStorage.getItem(NOTIF_KEY) || 'null');
+      if(saved) return saved;
+    } catch(e){}
+    return { amEnabled: false, amTime: '08:30', pmEnabled: false, pmTime: '20:30', billEnabled: false };
+  }
+
+  async function ensureNotifPermission(plugin){
+    if(!plugin) return false;
+    try {
+      let perm = await plugin.checkPermissions();
+      if(perm && perm.display !== 'granted'){
+        perm = await plugin.requestPermissions();
+      }
+      if(perm && perm.display === 'granted'){
+        if(plugin.createChannel){
+          await plugin.createChannel({
+            id: 'milkbook_reminders',
+            name: 'MilkBook Daily Reminders',
+            description: 'Daily milk entry and monthly billing reminders',
+            importance: 4,
+            visibility: 1
+          }).catch(()=>{});
+        }
+        return true;
+      }
+    } catch(e){ console.warn('Notif permission error:', e); }
+    return false;
+  }
+
+  window.initMilkNotificationsUI = function(){
+    const prefs = getNotifPrefs();
+    const amTgl = document.getElementById('notifAmToggle');
+    const amTm  = document.getElementById('notifAmTime');
+    const pmTgl = document.getElementById('notifPmToggle');
+    const pmTm  = document.getElementById('notifPmTime');
+    const blTgl = document.getElementById('notifBillToggle');
+    if(amTgl) amTgl.checked = !!prefs.amEnabled;
+    if(amTm)  amTm.value    = prefs.amTime || '08:30';
+    if(pmTgl) pmTgl.checked = !!prefs.pmEnabled;
+    if(pmTm)  pmTm.value    = prefs.pmTime || '20:30';
+    if(blTgl) blTgl.checked = !!prefs.billEnabled;
+  };
+
+  window.saveAndScheduleMilkNotifications = async function(showToast){
+    const amTgl = document.getElementById('notifAmToggle');
+    const amTm  = document.getElementById('notifAmTime');
+    const pmTgl = document.getElementById('notifPmToggle');
+    const pmTm  = document.getElementById('notifPmTime');
+    const blTgl = document.getElementById('notifBillToggle');
+
+    const prefs = {
+      amEnabled: amTgl ? amTgl.checked : false,
+      amTime:    (amTm && amTm.value) ? amTm.value : '08:30',
+      pmEnabled: pmTgl ? pmTgl.checked : false,
+      pmTime:    (pmTm && pmTm.value) ? pmTm.value : '20:30',
+      billEnabled: blTgl ? blTgl.checked : false
+    };
+    localStorage.setItem(NOTIF_KEY, JSON.stringify(prefs));
+
+    const isEn = localStorage.getItem('dkh_lang') === 'en';
+    const plugin = getLocalNotifPlugin();
+    if(!plugin){
+      if(showToast && typeof toast === 'function'){
+        toast(isEn ? 'Reminder preferences saved (works on Android app)' : 'Reminder settings save ho gayi (Android app par bajega)');
+      }
+      return;
+    }
+
+    const anyOn = prefs.amEnabled || prefs.pmEnabled || prefs.billEnabled;
+    if(anyOn){
+      const ok = await ensureNotifPermission(plugin);
+      if(!ok){
+        if(typeof toast === 'function'){
+          toast(isEn ? 'Please allow Notification permission in phone settings' : 'Phone Settings se Notification permission allow karein');
+        }
+        return;
+      }
+    }
+
+    try {
+      await plugin.cancel({ notifications: [{ id: 101 }, { id: 102 }, { id: 103 }] }).catch(()=>{});
+      const toSchedule = [];
+
+      if(prefs.amEnabled){
+        const [h, m] = prefs.amTime.split(':').map(n => parseInt(n, 10) || 0);
+        toSchedule.push({
+          id: 101,
+          title: isEn ? 'MilkBook · Morning Milk Entry' : 'MilkBook · Subah ke Doodh ki Entry',
+          body: isEn ? 'Time to record morning milk deliveries! Tap to open MilkBook.' : 'Aaj subah ke doodh ki entry darj karne ka samay ho gaya hai — tap karein.',
+          channelId: 'milkbook_reminders',
+          schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
+        });
+      }
+
+      if(prefs.pmEnabled){
+        const [h, m] = prefs.pmTime.split(':').map(n => parseInt(n, 10) || 0);
+        toSchedule.push({
+          id: 102,
+          title: isEn ? 'MilkBook · Evening Milk Entry' : 'MilkBook · Shaam ke Doodh ki Entry',
+          body: isEn ? 'Don’t forget evening milk entries! Tap to update today’s register.' : 'Aaj shaam ke doodh ki entry darj karna na bhoolein — tap karein.',
+          channelId: 'milkbook_reminders',
+          schedule: { on: { hour: h, minute: m }, repeats: true, allowWhileIdle: true }
+        });
+      }
+
+      if(prefs.billEnabled){
+        toSchedule.push({
+          id: 103,
+          title: isEn ? 'MilkBook · Monthly Bills Ready' : 'MilkBook · Mahine ke Bills Taiyar Hain',
+          body: isEn ? 'Send monthly milk bills & PDF statements to customers on WhatsApp.' : 'Grahakon ko pichhle mahine ke milk bills aur PDF WhatsApp par bhejein.',
+          channelId: 'milkbook_reminders',
+          schedule: { on: { day: 1, hour: 9, minute: 0 }, repeats: true, allowWhileIdle: true }
+        });
+      }
+
+      if(toSchedule.length > 0){
+        await plugin.schedule({ notifications: toSchedule });
+      }
+      if(showToast && typeof toast === 'function'){
+        toast(anyOn
+          ? (isEn ? 'Daily reminders scheduled ✓' : 'Daily reminders set ho gaye ✓')
+          : (isEn ? 'Reminders turned off' : 'Reminders band kar diye gaye'));
+      }
+    } catch(e){
+      console.warn('Schedule notif error:', e);
+    }
+  };
+
+  window.sendTestMilkNotification = async function(){
+    const isEn = localStorage.getItem('dkh_lang') === 'en';
+    const plugin = getLocalNotifPlugin();
+    if(!plugin){
+      if(typeof toast === 'function') toast('Test alert: Morning milk entry reminder!');
+      return;
+    }
+    const ok = await ensureNotifPermission(plugin);
+    if(!ok){
+      if(typeof toast === 'function'){
+        toast(isEn ? 'Notification permission denied' : 'Notification permission allow nahi hai');
+      }
+      return;
+    }
+    try {
+      await plugin.schedule({
+        notifications: [{
+          id: 999,
+          title: isEn ? 'MilkBook · Reminder Active ✓' : 'MilkBook · Reminder Chalu Hai ✓',
+          body: isEn ? 'Great! Your daily milk & billing alerts will arrive right on time.' : 'Badhiya! Aapke daily doodh entry aur billing reminders ab sahi samay par aayenge.',
+          channelId: 'milkbook_reminders',
+          schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true }
+        }]
+      });
+      if(typeof toast === 'function'){
+        toast(isEn ? 'Test notification sent (2s)...' : '2 second me test notification aayega...');
+      }
+    } catch(e){
+      if(typeof toast === 'function') toast('Test error: ' + (e.message || e));
+    }
+  };
+
+  function addOneDayYMD(ymd){
+    const parts = (ymd || '').split('-').map(n => parseInt(n, 10));
+    if(parts.length !== 3 || isNaN(parts[0])) return null;
+    const d = new Date(parts[0], parts[1] - 1, parts[2] + 1, 6, 0, 0, 0);
+    return d;
+  }
+
+  function formatYMDLocal(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  window.syncHolidayEndNotifications = async function(){
+    const plugin = getLocalNotifPlugin();
+    if(!plugin) return;
+    try {
+      const pending = await plugin.getPending().catch(() => ({ notifications: [] }));
+      const oldHolIds = (pending.notifications || [])
+        .filter(n => n.id >= 5000 && n.id < 9000)
+        .map(n => ({ id: n.id }));
+      if(oldHolIds.length > 0){
+        await plugin.cancel({ notifications: oldHolIds }).catch(() => {});
+      }
+
+      if(typeof customerHolidays === 'undefined' || !Array.isArray(customerHolidays) || customerHolidays.length === 0){
+        return;
+      }
+
+      const ok = await ensureNotifPermission(plugin);
+      if(!ok) return;
+
+      const isEn = localStorage.getItem('dkh_lang') === 'en';
+      const holSetByCust = {};
+      customerHolidays.forEach(h => {
+        if(!h || !h.cust || !h.date) return;
+        if(!holSetByCust[h.cust]) holSetByCust[h.cust] = new Set();
+        holSetByCust[h.cust].add(h.date);
+      });
+
+      const now = Date.now();
+      const toSchedule = [];
+      let idx = 0;
+
+      Object.keys(holSetByCust).forEach(custId => {
+        const dates = Array.from(holSetByCust[custId]).sort();
+        const custObj = (typeof customers !== 'undefined' && Array.isArray(customers))
+          ? customers.find(x => String(x.id) === String(custId))
+          : null;
+        const custName = (custObj && custObj.name) ? custObj.name : (isEn ? 'Customer' : 'Grahak');
+
+        dates.forEach(dStr => {
+          const nextMorning = addOneDayYMD(dStr);
+          if(!nextMorning) return;
+          const nextYMD = formatYMDLocal(nextMorning);
+          // Only alert when consecutive holiday block ends
+          if(holSetByCust[custId].has(nextYMD)) return;
+          if(nextMorning.getTime() <= now) return;
+
+          idx++;
+          if(idx > 50) return;
+          toSchedule.push({
+            id: 5000 + idx,
+            title: isEn ? `MilkBook · ${custName}'s Holiday Ended` : `MilkBook · ${custName} ki Chhutti Khatam`,
+            body: isEn
+              ? `${custName}'s milk holiday ended. Resume regular milk delivery from today.`
+              : `${custName} ki chhutti aaj khatam ho gayi hai — aaj se unka doodh phir se shuru karein.`,
+            channelId: 'milkbook_reminders',
+            schedule: { at: nextMorning, allowWhileIdle: true }
+          });
+        });
+      });
+
+      if(toSchedule.length > 0){
+        await plugin.schedule({ notifications: toSchedule });
+      }
+    } catch(e){
+      console.warn('Holiday end notif error:', e);
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', function(){
+    initMilkNotificationsUI();
+    const prefs = getNotifPrefs();
+    if(prefs.amEnabled || prefs.pmEnabled || prefs.billEnabled){
+      saveAndScheduleMilkNotifications(false);
+    }
+    setTimeout(() => {
+      if(typeof window.syncHolidayEndNotifications === 'function'){
+        window.syncHolidayEndNotifications();
+      }
+    }, 1500);
+
+    if(typeof window.saveCustomerHoliday === 'function'){
+      const _origSaveHol = window.saveCustomerHoliday;
+      window.saveCustomerHoliday = function(){
+        const res = _origSaveHol.apply(this, arguments);
+        setTimeout(() => window.syncHolidayEndNotifications(), 400);
+        return res;
+      };
+    }
+    if(typeof window.deleteCustomerHoliday === 'function'){
+      const _origDelHol = window.deleteCustomerHoliday;
+      window.deleteCustomerHoliday = function(){
+        const res = _origDelHol.apply(this, arguments);
+        setTimeout(() => window.syncHolidayEndNotifications(), 400);
+        return res;
+      };
+    }
+  });
 })();
 </script>
 </body></html>
