@@ -8462,4 +8462,319 @@ window.addEventListener('DOMContentLoaded', function(){
   };
 })();
 </script>
+<!-- MILKBOOK_V1_0_1_GUIDE_AND_SUPPORT_PATCH -->
+<style>
+  @keyframes mbGuidePulse {
+    0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); transform: scale(1); }
+    70% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); transform: scale(1.04); }
+    100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); transform: scale(1); }
+  }
+  .mb-guide-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    position: relative;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .mb-guide-btn.mb-first-time {
+    animation: mbGuidePulse 1.8s infinite;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    border-color: #1e40af;
+  }
+  .mb-guide-tip {
+    position: fixed;
+    bottom: 84px;
+    right: 16px;
+    left: 16px;
+    max-width: 360px;
+    margin: 0 auto;
+    background: #1e293b;
+    color: #fff;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    z-index: 9998;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mb-guide-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(3px);
+    z-index: 9999;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .mb-guide-overlay.open {
+    display: flex;
+  }
+  .mb-guide-sheet {
+    background: #ffffff;
+    width: 100%;
+    max-width: 500px;
+    max-height: 86vh;
+    border-radius: 22px 22px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
+  }
+  .mb-guide-header {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    color: #fff;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-guide-body {
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mb-step-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #2563eb;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .mb-step-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .mb-step-desc {
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.45;
+  }
+</style>
+
+<div id="mbGuideModal" class="mb-guide-overlay" onclick="if(event.target===this) window.closeMilkBookGuide()">
+  <div class="mb-guide-sheet">
+    <div class="mb-guide-header">
+      <div>
+        <div id="mbGuideHeading" style="font-size:17px;font-weight:800;">📖 MilkBook User Guide</div>
+        <div id="mbGuideSub" style="font-size:12px;opacity:0.9;">Step-by-step app chalane ka tarika</div>
+      </div>
+      <button onclick="window.closeMilkBookGuide()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    <div id="mbGuideSteps" class="mb-guide-body"></div>
+    <div style="padding:12px 16px;border-top:1px solid #e2e8f0;background:#fff;">
+      <button id="mbGuideGotIt" onclick="window.closeMilkBookGuide()" style="width:100%;background:#2563eb;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">Samajh Aa Gaya / Got It ✓</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const WHATSAPP_NUMBER = "917742878183";
+  const GUIDE_SEEN_KEY = "milkbook_user_guide_seen_v1";
+
+  function detectLang() {
+    const htmlLang = (document.documentElement.lang || "").toLowerCase();
+    const stored = JSON.stringify(localStorage).toLowerCase();
+    if (htmlLang.startsWith("en") && !stored.includes('"hinglish"') && !stored.includes('"hi"')) return "en";
+    if (stored.includes('"english"') || stored.includes('"en"')) {
+      if (!stored.includes('"hinglish"')) return "en";
+    }
+    const bodyText = document.body ? document.body.innerText : "";
+    if (bodyText.includes("Aaj Ka Hisab") || bodyText.includes("Grahak") || bodyText.includes("Doodh")) return "hi";
+    return "en";
+  }
+
+  const GUIDE_CONTENT = {
+    hi: {
+      btn: "📖 App Guide",
+      heading: "📖 MilkBook Kaise Chalayein",
+      sub: "5 aasaan steps me poora dairy hisab seekhein",
+      gotIt: "Samajh Aa Gaya ✓",
+      tipText: "👋 Pehli baar aaye hain? App chalana seekhne ke liye yahan dekhein!",
+      tipBtn: "Guide Kholein",
+      steps: [
+        {
+          title: "👥 Step 1: Customers Add Karein",
+          desc: "Customers tab me jakar apne sabhi grahakon ka naam, mobile number, roz ka doodh (Litre ya Packet) aur rate set karein. Aap phone contacts se direct import bhi kar sakte hain."
+        },
+        {
+          title: "🥛 Step 2: Rozana Doodh Entry (Loose & Packed)",
+          desc: "Dashboard par Loose Milk (Cow / Buffalo) ya Packed Milk mode chunein. Bulk Entry se ek click me sabhi regular customers ki subah/shaam ki entry darj karein, ya Quick Sale se nagad bikri likhein."
+        },
+        {
+          title: "📅 Step 3: Chhutti (Holiday) ya Extra Doodh",
+          desc: "Kisi customer par tap karke uska monthly calendar kholein. Jis din doodh nahi gaya us din Holiday (H) mark karein, ya extra doodh gaya ho to quantity edit karein."
+        },
+        {
+          title: "🧾 Step 4: Mahine ka Bill aur WhatsApp Share",
+          desc: "Billing / Due tab me jakar kisi bhi customer ka mahine ka total bill, pichhla baki (Previous Due) aur jama rashi dekhein, aur ek tap me WhatsApp par bill bhejein."
+        },
+        {
+          title: "☁️ Step 5: Safe Cloud Backup",
+          desc: "Google account se login rakhne par aapka poora data surakshit rehta hai—naya phone lene par bhi aapka hisab wapas mil jayega."
+        }
+      ]
+    },
+    en: {
+      btn: "📖 App Guide",
+      heading: "📖 MilkBook User Manual",
+      sub: "Learn how to manage your dairy ledger in 5 easy steps",
+      gotIt: "Got It ✓",
+      tipText: "👋 New to MilkBook? Tap here to learn how to use the app!",
+      tipBtn: "Open Guide",
+      steps: [
+        {
+          title: "👥 Step 1: Add Your Customers",
+          desc: "Go to the Customers tab to add customer names, phone numbers, daily milk quantity (Litres or Packets), and rates. You can also import directly from phone contacts."
+        },
+        {
+          title: "🥛 Step 2: Daily Milk Entry (Loose & Packed)",
+          desc: "Switch between Loose Milk (Cow/Buffalo) and Packed Milk modes on the Dashboard. Use Bulk Entry for 1-tap Morning/Evening entries, or Quick Sale for walk-in cash sales."
+        },
+        {
+          title: "📅 Step 3: Mark Holidays & Extra Milk",
+          desc: "Tap any customer card to open their monthly calendar. Easily mark Holidays (H) for non-delivery days or adjust quantities for extra milk delivered."
+        },
+        {
+          title: "🧾 Step 4: Monthly Bills & WhatsApp Share",
+          desc: "Open the Billing / Due section to check automated monthly totals, previous balances, and received payments, and share bills on WhatsApp in one tap."
+        },
+        {
+          title: "☁️ Step 5: Safe Cloud Backup",
+          desc: "Stay signed in with your Google account so your entire dairy ledger remains safely backed up and synced across devices."
+        }
+      ]
+    }
+  };
+
+  window.openMilkBookGuide = function() {
+    const lang = detectLang();
+    const data = GUIDE_CONTENT[lang] || GUIDE_CONTENT.hi;
+    document.getElementById("mbGuideHeading").textContent = data.heading;
+    document.getElementById("mbGuideSub").textContent = data.sub;
+    document.getElementById("mbGuideGotIt").textContent = data.gotIt;
+    const container = document.getElementById("mbGuideSteps");
+    container.innerHTML = data.steps.map(s => `
+      <div class="mb-step-card">
+        <div class="mb-step-title">${s.title}</div>
+        <div class="mb-step-desc">${s.desc}</div>
+      </div>
+    `).join("");
+    document.getElementById("mbGuideModal").classList.add("open");
+    localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    const btn = document.getElementById("mbQuickGuideBtn");
+    if (btn) btn.classList.remove("mb-first-time");
+    const tip = document.getElementById("mbFirstTimeTip");
+    if (tip) tip.remove();
+  };
+
+  window.closeMilkBookGuide = function() {
+    document.getElementById("mbGuideModal").classList.remove("open");
+  };
+
+  window.openWhatsAppSupport = function(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const msg = encodeURIComponent("Hello MilkBook Support, I need help with the app.");
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`;
+    window.open(waUrl, "_blank") || (window.location.href = waUrl);
+  };
+
+  function injectGuideButton() {
+    if (document.getElementById("mbQuickGuideBtn")) return;
+    const candidates = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span, p"));
+    const target = candidates.find(el => {
+      if (el.children.length > 1) return false;
+      const t = (el.textContent || "").trim();
+      return /^Quick\s*Actions?$/i.test(t) || /^त्वरित\s*कार्य$/i.test(t);
+    });
+    if (target && target.parentElement) {
+      const parent = target.parentElement;
+      parent.style.display = "flex";
+      parent.style.alignItems = "center";
+      parent.style.justifyContent = "space-between";
+      parent.style.gap = "8px";
+
+      const isFirstTime = !localStorage.getItem(GUIDE_SEEN_KEY);
+      const btn = document.createElement("button");
+      btn.id = "mbQuickGuideBtn";
+      btn.type = "button";
+      btn.className = "mb-guide-btn" + (isFirstTime ? " mb-first-time" : "");
+      btn.textContent = "📖 App Guide";
+      btn.onclick = window.openMilkBookGuide;
+      parent.appendChild(btn);
+
+      if (isFirstTime && !document.getElementById("mbFirstTimeTip")) {
+        const lang = detectLang();
+        const data = GUIDE_CONTENT[lang] || GUIDE_CONTENT.hi;
+        const tip = document.createElement("div");
+        tip.id = "mbFirstTimeTip";
+        tip.className = "mb-guide-tip";
+        tip.innerHTML = `
+          <span style="line-height:1.35;">${data.tipText}</span>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button type="button" onclick="window.openMilkBookGuide()" style="background:#22c55e;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:700;font-size:12px;cursor:pointer;">${data.tipBtn}</button>
+            <button type="button" onclick="this.closest('#mbFirstTimeTip').remove()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;">✕</button>
+          </div>
+        `;
+        document.body.appendChild(tip);
+      }
+    }
+  }
+
+  function patchSupportButton() {
+    const elements = Array.from(document.querySelectorAll("button, a, div, span"));
+    elements.forEach(el => {
+      if (el.dataset.mbSupportPatched) return;
+      const txt = (el.textContent || "").trim();
+      if (/^Call\s*Us$/i.test(txt)) {
+        el.dataset.mbSupportPatched = "1";
+        el.innerHTML = el.innerHTML.replace(/Call\s*Us/i, "Contact Us");
+        const clickable = el.closest("button, a, [onclick]") || el;
+        clickable.removeAttribute("href");
+        clickable.onclick = window.openWhatsAppSupport;
+      }
+    });
+    document.querySelectorAll('a[href^="tel:"]').forEach(a => {
+      if (a.dataset.mbSupportPatched) return;
+      a.dataset.mbSupportPatched = "1";
+      if (/call/i.test(a.textContent)) {
+        a.innerHTML = a.innerHTML.replace(/Call\s*Us/i, "Contact Us");
+      }
+      a.removeAttribute("href");
+      a.onclick = window.openWhatsAppSupport;
+    });
+  }
+
+  function runPatch() {
+    injectGuideButton();
+    patchSupportButton();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runPatch);
+  } else {
+    runPatch();
+  }
+  const observer = new MutationObserver(runPatch);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
 </body></html>
