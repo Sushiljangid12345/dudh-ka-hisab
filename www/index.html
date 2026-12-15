@@ -859,10 +859,10 @@ window.getActiveVaultKey = function(){
     <div class="space-y-1.5 pt-1">
       <div class="text-[11px] font-extrabold tracking-wider text-[#1266e8] uppercase px-1">HELP &amp; SUPPORT</div>
       <button type="button" onclick="callSupportTeam()" class="w-full bg-white rounded-[20px] shadow-sm border border-slate-100 p-3.5 flex items-center gap-3 text-left active:scale-[0.99] transition">
-        <span class="w-10 h-10 rounded-xl bg-blue-50 text-[#1266e8] flex items-center justify-center text-[16px] shrink-0"><i class="fa-solid fa-phone"></i></span>
+        <span class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-[20px] shrink-0"><i class="fa-brands fa-whatsapp"></i></span>
         <span class="flex-1 min-w-0">
-          <span class="block text-[14px] font-extrabold text-slate-800">Call Us</span>
-          <span class="block text-[11.5px] text-slate-400">Speak with our support team (+91 7742878183)</span>
+          <span class="block text-[14px] font-extrabold text-slate-800">Contact Us</span>
+          <span class="block text-[11.5px] text-slate-400">Chat with us on WhatsApp (+91 7742878183)</span>
         </span>
         <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
       </button>
@@ -5281,7 +5281,7 @@ function isLegalSlideOpen(){
 }
 
 function callSupportTeam(){
-  window.location.href = 'tel:+917742878183';
+  window.open('https://wa.me/917742878183?text=' + encodeURIComponent('Hello MilkBook Support, I need help with the app.'), '_blank');
 }
 
 async function shareAppLink(){
