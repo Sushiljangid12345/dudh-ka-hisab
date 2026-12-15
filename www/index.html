@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="hi">
 <head>
 <script>
@@ -2969,7 +2969,7 @@ function markBillUnpaid(){
   $('billDue').textContent = inr(custDue(billCustId, periodYM));
   updateBillPaidBtnState(periodYM);
   toast(`${c ? c.name : 'Customer'} ka bill wapas Unpaid ho gaya ↺`);
-  renderBilling(); renderReports(); renderCustomers(); if(typeof updateReportsInsights === "function") updateReportsInsights(); if(typeof updateMonthSalesCards === "function") updateMonthSalesCards();
+  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){} renderBilling(); if(typeof renderReports==='function') renderReports(); renderCustomers(); if(typeof updateReportsInsights==='function') updateReportsInsights(); if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
 }
 
 function receivePayment(){
@@ -2983,7 +2983,7 @@ function receivePayment(){
   $('billDue').textContent = inr(custDue(billCustId, periodYM));
   updateBillPaidBtnState(periodYM);
   toast(`${c.name} ka full payment (${inr(due)}) receive ho gaya ✓`);
-  renderBilling(); renderReports(); renderCustomers(); if(typeof updateReportsInsights === "function") updateReportsInsights(); if(typeof updateMonthSalesCards === "function") updateMonthSalesCards();
+  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){} renderBilling(); if(typeof renderReports==='function') renderReports(); renderCustomers(); if(typeof updateReportsInsights==='function') updateReportsInsights(); if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
 }
 
 function buildBillCanvas(custId, ym){
@@ -2999,10 +2999,30 @@ function buildBillCanvas(custId, ym){
     : packetSales.filter(p=>p.cust===custId);
   const hols = customerHolidays.filter(h=>h.cust===custId && h.date.slice(0,7)===periodYM);
 
-  const totalItems = Math.max(1, rows.length + hols.length);
+  // Build Day-Wise + Shift-Wise map for Loose mode
+  const dayMap = {};
+  if(mode === 'loose'){
+    rows.forEach(item => {
+      if(!dayMap[item.date]) dayMap[item.date] = { date: item.date, am: [], pm: [], totL: 0, amt: 0, hol: null };
+      const sh = String(item.shift || '').toUpperCase();
+      if(sh === 'PM') dayMap[item.date].pm.push(item);
+      else dayMap[item.date].am.push(item);
+      dayMap[item.date].totL += (Number(item.buf) || 0) + (Number(item.cow) || 0);
+      dayMap[item.date].amt += Number(entryAmount(item) || 0);
+    });
+    hols.forEach(h => {
+      if(!dayMap[h.date]) dayMap[h.date] = { date: h.date, am: [], pm: [], totL: 0, amt: 0, hol: h.reason || 'Holiday' };
+      else if(!dayMap[h.date].hol) dayMap[h.date].hol = h.reason || 'Holiday';
+    });
+  }
+  const dayRows = Object.values(dayMap).sort((a,b) => a.date.localeCompare(b.date));
+
+  const totalItems = mode === 'loose'
+    ? Math.max(1, dayRows.length)
+    : Math.max(1, rows.length + hols.length);
   const rowH = 44;
-  const headerH = 260;
-  const footerH = 230;
+  const headerH = 296;
+  const footerH = 200;
   const W = 800;
   const H = headerH + (totalItems * rowH) + footerH;
 
@@ -3051,47 +3071,123 @@ function buildBillCanvas(custId, ym){
   let y = 252;
   ctx.fillStyle = '#eff6ff';
   ctx.fillRect(30, y, W - 60, 44);
+  ctx.strokeStyle = '#bfdbfe';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(30, y, W - 60, 44);
+
   ctx.fillStyle = '#1d4ed8';
-  ctx.font = 'bold 19px Inter, sans-serif';
-  ctx.fillText('Date', 48, y + 29);
-  ctx.fillText('Milk Entry Details', 250, y + 29);
-  ctx.textAlign = 'right';
-  ctx.fillText('Amount', W - 48, y + 29);
-  ctx.textAlign = 'left';
+  ctx.font = 'bold 18px Inter, sans-serif';
+
+  if(mode === 'loose'){
+    // Columns: Date | Morning | Evening | Total | Amount
+    ctx.fillText('Date', 44, y + 29);
+    ctx.fillText('Morning', 195, y + 29);
+    ctx.fillText('Evening', 365, y + 29);
+    ctx.textAlign = 'right';
+    ctx.fillText('Total', 610, y + 29);
+    ctx.fillText('Amount', W - 44, y + 29);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillText('Date / Item', 48, y + 29);
+    ctx.fillText('Details', 250, y + 29);
+    ctx.textAlign = 'right';
+    ctx.fillText('Amount', W - 48, y + 29);
+    ctx.textAlign = 'left';
+  }
 
   y += 44;
-  ctx.font = '500 19px Inter, sans-serif';
+  ctx.font = '500 18px Inter, sans-serif';
 
-  if(rows.length === 0 && hols.length === 0){
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('No entries found for this period.', 48, y + 30);
-    y += rowH;
-  } else {
-    rows.forEach((item, idx) => {
-      if(idx % 2 === 1){
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(30, y, W - 60, rowH);
-      }
-      ctx.strokeStyle = '#f1f5f9';
-      ctx.beginPath(); ctx.moveTo(30, y + rowH); ctx.lineTo(W - 30, y + rowH); ctx.stroke();
+  const fmtShiftList = (list) => {
+    if(!list || !list.length) return '-';
+    const buf = list.reduce((s,e) => s + (Number(e.buf) || 0), 0);
+    const cow = list.reduce((s,e) => s + (Number(e.cow) || 0), 0);
+    const ext = list.reduce((s,e) => s + (Number(e.extra) || 0), 0);
+    const parts = [];
+    if(buf > 0 && cow > 0){
+      parts.push(`B:${num(buf)} C:${num(cow)}L`);
+    } else if(buf > 0){
+      parts.push(`${num(buf)} L (B)`);
+    } else if(cow > 0){
+      parts.push(`${num(cow)} L (C)`);
+    }
+    if(ext > 0) parts.push(`+₹${ext}`);
+    return parts.join(' ') || '-';
+  };
 
-      if(mode === 'loose'){
-        const desc = [
-          item.buf ? `Buf ${num(item.buf)}L` : '',
-          item.cow ? `Cow ${num(item.cow)}L` : '',
-          item.extra ? `+₹${item.extra}` : ''
-        ].filter(Boolean).join(', ');
+  if(mode === 'loose'){
+    if(dayRows.length === 0){
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('No entries found for this period.', 48, y + 30);
+      y += rowH;
+    } else {
+      dayRows.forEach((d, idx) => {
+        const hasMilk = d.am.length > 0 || d.pm.length > 0;
+        if(d.hol && !hasMilk){
+          ctx.fillStyle = '#fff7ed';
+          ctx.fillRect(30, y, W - 60, rowH);
+        } else if(idx % 2 === 1){
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(30, y, W - 60, rowH);
+        }
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(30, y, W - 60, rowH);
+
+        // Vertical column dividers for crisp table look
+        [182, 352, 520, 625].forEach(vx => {
+          ctx.beginPath(); ctx.moveTo(vx, y); ctx.lineTo(vx, y + rowH); ctx.stroke();
+        });
+
         ctx.fillStyle = '#1e293b';
-        ctx.fillText(`${fmtShort(item.date)} (${item.shift === 'AM' ? 'Morning' : (item.shift === 'PM' ? 'Evening' : item.shift)})`, 48, y + 29);
-        ctx.fillStyle = '#475569';
-        ctx.fillText(desc || '-', 250, y + 29);
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 19px Inter, sans-serif';
-        ctx.fillText(inr2(entryAmount(item)), W - 48, y + 29);
-        ctx.font = '500 19px Inter, sans-serif';
-        ctx.textAlign = 'left';
-      } else {
+        ctx.font = 'bold 17.5px Inter, sans-serif';
+        ctx.fillText(fmtShort(d.date), 44, y + 29);
+
+        if(d.hol && !hasMilk){
+          ctx.fillStyle = '#c2410c';
+          ctx.font = '600 17.5px Inter, sans-serif';
+          ctx.fillText(`Holiday (${d.hol})`, 195, y + 29);
+          ctx.textAlign = 'right';
+          ctx.fillText('-', 610, y + 29);
+          ctx.font = 'bold 17.5px Inter, sans-serif';
+          ctx.fillText('OFF', W - 44, y + 29);
+          ctx.textAlign = 'left';
+        } else {
+          const amTxt = fmtShiftList(d.am);
+          const pmTxt = fmtShiftList(d.pm);
+          ctx.font = '500 17px Inter, sans-serif';
+          ctx.fillStyle = amTxt === '-' ? '#94a3b8' : '#334155';
+          ctx.fillText(amTxt, 195, y + 29);
+
+          ctx.fillStyle = pmTxt === '-' ? '#94a3b8' : '#334155';
+          ctx.fillText(pmTxt, 365, y + 29);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '600 17.5px Inter, sans-serif';
+          ctx.fillText(`${num(d.totL)} L`, 610, y + 29);
+
+          ctx.font = 'bold 18px Inter, sans-serif';
+          ctx.fillText(inr2(d.amt), W - 44, y + 29);
+          ctx.textAlign = 'left';
+        }
+        y += rowH;
+      });
+    }
+  } else {
+    if(rows.length === 0 && hols.length === 0){
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('No entries found for this period.', 48, y + 30);
+      y += rowH;
+    } else {
+      rows.forEach((item, idx) => {
+        if(idx % 2 === 1){
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(30, y, W - 60, rowH);
+        }
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(30, y + rowH); ctx.lineTo(W - 30, y + rowH); ctx.stroke();
+
         const v = variantById(item.variant);
         ctx.fillStyle = '#1e293b';
         ctx.fillText(v ? v.name : 'Packet', 48, y + 29);
@@ -3101,25 +3197,25 @@ function buildBillCanvas(custId, ym){
         ctx.fillStyle = '#0f172a';
         ctx.font = 'bold 19px Inter, sans-serif';
         ctx.fillText(inr2(packetAmount(item)), W - 48, y + 29);
-        ctx.font = '500 19px Inter, sans-serif';
+        ctx.font = '500 18px Inter, sans-serif';
         ctx.textAlign = 'left';
-      }
-      y += rowH;
-    });
+        y += rowH;
+      });
 
-    hols.forEach(h => {
-      ctx.fillStyle = '#fff7ed';
-      ctx.fillRect(30, y, W - 60, rowH);
-      ctx.fillStyle = '#c2410c';
-      ctx.fillText(fmtShort(h.date), 48, y + 29);
-      ctx.fillText(`Holiday: ${h.reason}`, 250, y + 29);
-      ctx.textAlign = 'right';
-      ctx.font = 'bold 19px Inter, sans-serif';
-      ctx.fillText('OFF', W - 48, y + 29);
-      ctx.font = '500 19px Inter, sans-serif';
-      ctx.textAlign = 'left';
-      y += rowH;
-    });
+      hols.forEach(h => {
+        ctx.fillStyle = '#fff7ed';
+        ctx.fillRect(30, y, W - 60, rowH);
+        ctx.fillStyle = '#c2410c';
+        ctx.fillText(fmtShort(h.date), 48, y + 29);
+        ctx.fillText(`Holiday: ${h.reason}`, 250, y + 29);
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText('OFF', W - 48, y + 29);
+        ctx.font = '500 18px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        y += rowH;
+      });
+    }
   }
 
   y += 16;
@@ -5047,7 +5143,7 @@ function getMonthlyReportSummary(ym){
 
     monthAmount += amount;
     monthLiters += totalL;
-    received += Math.min(amount, paid);
+    received += paid;
     pending += due;
 
     return { id: c.id, name: c.name || '', phone: c.phone || '', bufL, cowL, totalL, amount, paid, due };
@@ -7322,7 +7418,7 @@ setTimeout(() => { window.setWelcomeCurrency(localStorage.getItem('dkh_currency'
   const _origUnpaid = window.markBillUnpaid;
   if(typeof _origUnpaid === 'function'){
     window.markBillUnpaid = function(){
-      const r = _origUnpaid.apply(this, arguments);
+      const r = _origUnpaid.apply(this, arguments); try { if(typeof billCustId !== 'undefined' && billCustId && typeof payments === 'object' && payments){ payments[billCustId] = 0; delete payments[billCustId]; delete payments[String(billCustId)]; } } catch(e){} try { if(typeof billCustId !== 'undefined' && billCustId && typeof payments === 'object' && payments){ payments[billCustId] = 0; delete payments[billCustId]; delete payments[String(billCustId)]; } } catch(e){}
       try { if(typeof window.persistData === 'function') window.persistData(); } catch(e){}
       try { if(typeof window.saveCurrentStableAccount === 'function') window.saveCurrentStableAccount(); } catch(e){}
       if(typeof window.renderReports === 'function') window.renderReports();
@@ -7387,7 +7483,7 @@ window.renderReports = function(){
       const due = (typeof custDue === 'function')
         ? Math.max(0, Number(custDue(c.id, ym) || 0))
         : Math.max(0, amt - paidRaw);
-      const paidForMonth = paidRaw > 0 ? (amt > 0 ? Math.min(amt, paidRaw) : paidRaw) : 0;
+      const paidForMonth = paidRaw > 0 ? paidRaw : 0;
 
       totalMonthAmt += amt;
       totalMonthLit += totL;
@@ -7446,7 +7542,7 @@ window.updateReportsInsights = window.renderReports;
   const _origUnpaid = window.markBillUnpaid;
   if(typeof _origUnpaid === 'function'){
     window.markBillUnpaid = function(){
-      const r = _origUnpaid.apply(this, arguments);
+      const r = _origUnpaid.apply(this, arguments); try { if(typeof billCustId !== 'undefined' && billCustId && typeof payments === 'object' && payments){ payments[billCustId] = 0; delete payments[billCustId]; delete payments[String(billCustId)]; } } catch(e){} try { if(typeof billCustId !== 'undefined' && billCustId && typeof payments === 'object' && payments){ payments[billCustId] = 0; delete payments[billCustId]; delete payments[String(billCustId)]; } } catch(e){}
       window.renderReports();
       return r;
     };
@@ -7470,7 +7566,7 @@ window.updateReportsInsights = window.renderReports;
         const amt = (typeof custSold === 'function') ? Number(custSold(c.id, curYM) || 0) : 0;
         const paidRaw = Number(payMap[c.id] || payMap[String(c.id)] || 0);
         const due = (typeof custDue === 'function') ? Math.max(0, Number(custDue(c.id, curYM) || 0)) : Math.max(0, amt - paidRaw);
-        const paidForMonth = paidRaw > 0 ? (amt > 0 ? Math.min(amt, paidRaw) : paidRaw) : 0;
+        const paidForMonth = paidRaw > 0 ? paidRaw : 0;
         totRec += paidForMonth;
         totPen += due;
       });
@@ -8833,3 +8929,5 @@ window.addEventListener('DOMContentLoaded', function(){
 })();
 </script>
 </body></html>
+
+
