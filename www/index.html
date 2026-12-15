@@ -8792,4 +8792,44 @@ window.addEventListener('DOMContentLoaded', function(){
   observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 </script>
+<!-- MILKBOOK_GOOGLE_PLAY_IN_APP_UPDATE -->
+<script>
+(function() {
+  async function checkPlayStoreUpdate() {
+    try {
+      const cap = window.Capacitor;
+      if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
+      const AppUpdate = cap.Plugins && cap.Plugins.AppUpdate;
+      if (!AppUpdate || typeof AppUpdate.getAppUpdateInfo !== 'function') return;
+
+      const info = await AppUpdate.getAppUpdateInfo();
+      // updateAvailability: 2 means UPDATE_AVAILABLE
+      if (info && info.updateAvailability === 2) {
+        const priority = Number(info.updatePriority || 0);
+        if (priority >= 4 && info.immediateUpdateAllowed) {
+          await AppUpdate.performImmediateUpdate();
+        } else if (info.flexibleUpdateAllowed) {
+          await AppUpdate.startFlexibleUpdate();
+          AppUpdate.addListener('onFlexibleUpdateStateChange', async (state) => {
+            // installStatus: 11 means DOWNLOADED
+            if (state && state.installStatus === 11) {
+              await AppUpdate.completeFlexibleUpdate();
+            }
+          });
+        } else if (info.immediateUpdateAllowed) {
+          await AppUpdate.performImmediateUpdate();
+        }
+      }
+    } catch (err) {
+      console.log('In-App Update check skipped:', err);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(checkPlayStoreUpdate, 2500));
+  } else {
+    setTimeout(checkPlayStoreUpdate, 2500);
+  }
+})();
+</script>
 </body></html>
