@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="hi">
 <head>
 <script>
@@ -1386,7 +1386,7 @@ let variants = [
 ];
 let entries = [];
 let packetSales = [];
-let payments = {};
+let payments = {}; window.payments = payments;
 let paymentHistory = [];
 let customerHolidays = [];
 let generatedMonths = {};
@@ -1405,7 +1405,7 @@ function applyStateObject(saved){
   if(Array.isArray(saved.entries)) entries = saved.entries;
   if(Array.isArray(saved.packetSales)) packetSales = saved.packetSales;
   if(Array.isArray(saved.variants) && saved.variants.length) variants = saved.variants;
-  if(saved.payments && typeof saved.payments === 'object') payments = saved.payments;
+  if(saved.payments && typeof saved.payments === 'object'){ payments = saved.payments; window.payments = payments; }
   if(Array.isArray(saved.paymentHistory)) paymentHistory = saved.paymentHistory;
   if(Array.isArray(saved.customerHolidays)) customerHolidays = saved.customerHolidays;
   if(saved.generatedMonths && typeof saved.generatedMonths === 'object') generatedMonths = saved.generatedMonths;
@@ -1903,74 +1903,216 @@ function toggleMode(){
 async function shareWhatsApp(msg){
   const ym = selectedBillMonth || todayISO.slice(0,7);
   const periodLbl = fmtMonthYear(ym);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
   const activeList = (customers || []).filter(c => c.active);
 
-  const rowH = 38;
-  const headerH = 150;
-  const footerH = 120;
-  const W = 800;
-  const H = headerH + Math.max(1, activeList.length) * rowH + footerH;
+  if(!activeList.length){
+    toast('Koi active customer nahi hai','fa-circle-info');
+    return;
+  }
 
+  // Agar 1 hi active customer hai to seedha uska detailed date-wise bill PDF share karein
+  if(activeList.length === 1 && typeof buildBillCanvas === 'function'){
+    const c = activeList[0];
+    const canvas = buildBillCanvas(c.id, ym);
+    const pdfBase64 = canvasToPdfBase64(canvas);
+    const fileName = `${c.name.replace(/\s+/g,'_')}_Bill_${ym}.pdf`;
+    await sendPdfBlobToWhatsApp(pdfBase64, fileName, `MilkBook — MILK BILL FOR THIS MONTH (${c.name} • ${periodLbl})`, c.phone || '');
+    return;
+  }
+
+  // Multiple customers ke liye har customer ki date-wise entry table ek hi PDF canvas me banayein
+  const W = 800;
+  const rowH = 38;
+  const customerBlocks = activeList.map(c => {
+    const rows = (mode === 'loose')
+      ? custMonthList(c.id, ym).slice().sort((a,b) => a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift))
+      : packetSales.filter(p => p.cust === c.id);
+    const hols = customerHolidays.filter(h => h.cust === c.id && h.date.slice(0,7) === ym);
+
+    const dayMap = {};
+    if(mode === 'loose'){
+      rows.forEach(item => {
+        if(!dayMap[item.date]) dayMap[item.date] = { date: item.date, am: [], pm: [], totL: 0, amt: 0, hol: null };
+        const sh = String(item.shift || '').toUpperCase();
+        if(sh === 'PM') dayMap[item.date].pm.push(item);
+        else dayMap[item.date].am.push(item);
+        dayMap[item.date].totL += (Number(item.buf) || 0) + (Number(item.cow) || 0);
+        dayMap[item.date].amt += Number(entryAmount(item) || 0);
+      });
+      hols.forEach(h => {
+        if(!dayMap[h.date]) dayMap[h.date] = { date: h.date, am: [], pm: [], totL: 0, amt: 0, hol: h.reason || 'Holiday' };
+        else if(!dayMap[h.date].hol) dayMap[h.date].hol = h.reason || 'Holiday';
+      });
+    }
+    const dayRows = Object.values(dayMap).sort((a,b) => a.date.localeCompare(b.date));
+    const itemCount = mode === 'loose' ? Math.max(1, dayRows.length) : Math.max(1, rows.length);
+    return {
+      c,
+      rows,
+      dayRows,
+      sold: custSold(c.id, ym),
+      paid: payments[c.id] || 0,
+      due: custDue(c.id, ym),
+      blockH: 118 + (itemCount * rowH) + 46
+    };
+  });
+
+  const totalH = 135 + customerBlocks.reduce((s, b) => s + b.blockH + 20, 0) + 80;
   const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
+  canvas.width = W;
+  canvas.height = totalH;
   const ctx = canvas.getContext('2d');
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, totalH);
+
+  // Top Header: Fixed MilkBook branding
   ctx.fillStyle = '#1266e8';
-  ctx.fillRect(0, 0, W, 110);
-
+  ctx.fillRect(0, 0, W, 112);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 28px sans-serif';
-  ctx.fillText(dName, 32, 50);
-  ctx.font = '18px sans-serif';
+  ctx.font = 'bold 30px Inter, sans-serif';
+  ctx.fillText('MilkBook', 32, 48);
+  ctx.font = 'bold 17px Inter, sans-serif';
   ctx.fillStyle = '#dbeafe';
-  ctx.fillText(`Monthly Pending Summary • ${periodLbl}`, 32, 82);
+  ctx.fillText(`MILK BILL FOR THIS MONTH • ${periodLbl}`, 32, 82);
 
-  let y = 140;
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('Customer', 32, y);
-  ctx.fillText('Bill', 430, y);
-  ctx.fillText('Paid', 550, y);
-  ctx.fillText('Pending Due', 660, y);
-  y += 14;
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(W - 32, y); ctx.stroke();
-  y += 28;
+  const fmtShiftList = (list) => {
+    if(!list || !list.length) return '-';
+    const buf = list.reduce((s,e) => s + (Number(e.buf) || 0), 0);
+    const cow = list.reduce((s,e) => s + (Number(e.cow) || 0), 0);
+    const ext = list.reduce((s,e) => s + (Number(e.extra) || 0), 0);
+    const parts = [];
+    if(buf > 0 && cow > 0) parts.push(`B:${num(buf)} C:${num(cow)}L`);
+    else if(buf > 0) parts.push(`${num(buf)} L (B)`);
+    else if(cow > 0) parts.push(`${num(cow)} L (C)`);
+    if(ext > 0) parts.push(`+₹${ext}`);
+    return parts.join(' ') || '-';
+  };
 
-  let grandSold = 0, grandPaid = 0, grandDue = 0;
-  activeList.forEach(c => {
-    const sold = custSold(c.id, ym);
-    const paid = payments[c.id] || 0;
-    const due = custDue(c.id, ym);
-    grandSold += sold; grandPaid += paid; grandDue += due;
+  let y = 134;
+  let grandDue = 0;
 
-    ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText(`${c.name} (#${c.card})`, 32, y);
-    ctx.font = '16px sans-serif';
-    ctx.fillText(inr(sold), 430, y);
-    ctx.fillStyle = '#16a34a';
-    ctx.fillText(inr(paid), 550, y);
+  customerBlocks.forEach(blk => {
+    const { c, rows, dayRows, sold, paid, due } = blk;
+    grandDue += due;
+
+    // Customer Header Box
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(30, y, W - 60, 46);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(30, y, W - 60, 46);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px Inter, sans-serif';
+    ctx.fillText(`${c.name} (Card #${c.card})`, 44, y + 30);
+
+    ctx.textAlign = 'right';
     ctx.fillStyle = due > 0 ? '#ea580c' : '#16a34a';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText(inr(due), 660, y);
-    y += rowH;
+    ctx.font = 'bold 18px Inter, sans-serif';
+    ctx.fillText(`Due: ${inr(due)}`, W - 44, y + 30);
+    ctx.textAlign = 'left';
+    y += 46;
+
+    // Table Column Header
+    ctx.fillStyle = '#eff6ff';
+    ctx.fillRect(30, y, W - 60, 38);
+    ctx.strokeStyle = '#bfdbfe';
+    ctx.strokeRect(30, y, W - 60, 38);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = 'bold 16px Inter, sans-serif';
+
+    if(mode === 'loose'){
+      ctx.fillText('Date', 44, y + 25);
+      ctx.fillText('Morning', 195, y + 25);
+      ctx.fillText('Evening', 365, y + 25);
+      ctx.textAlign = 'right';
+      ctx.fillText('Total', 610, y + 25);
+      ctx.fillText('Amount', W - 44, y + 25);
+      ctx.textAlign = 'left';
+    } else {
+      ctx.fillText('Item', 44, y + 25);
+      ctx.fillText('Details', 260, y + 25);
+      ctx.textAlign = 'right';
+      ctx.fillText('Amount', W - 44, y + 25);
+      ctx.textAlign = 'left';
+    }
+    y += 38;
+
+    ctx.font = '500 16px Inter, sans-serif';
+    if(mode === 'loose'){
+      if(!dayRows.length){
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeRect(30, y, W - 60, rowH);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('No milk entries in this month', 44, y + 25);
+        y += rowH;
+      } else {
+        dayRows.forEach((d, idx) => {
+          const hasMilk = d.am.length > 0 || d.pm.length > 0;
+          if(d.hol && !hasMilk){ ctx.fillStyle = '#fff7ed'; ctx.fillRect(30, y, W - 60, rowH); }
+          else if(idx % 2 === 1){ ctx.fillStyle = '#f8fafc'; ctx.fillRect(30, y, W - 60, rowH); }
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.strokeRect(30, y, W - 60, rowH);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.fillText(fmtShort(d.date), 44, y + 25);
+          ctx.fillStyle = d.am.length ? '#334155' : (d.hol ? '#ea580c' : '#94a3b8');
+          ctx.fillText(d.am.length ? fmtShiftList(d.am) : (d.hol ? 'OFF' : '-'), 195, y + 25);
+          ctx.fillStyle = d.pm.length ? '#334155' : (d.hol ? '#ea580c' : '#94a3b8');
+          ctx.fillText(d.pm.length ? fmtShiftList(d.pm) : (d.hol ? 'OFF' : '-'), 365, y + 25);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(d.totL > 0 ? `${num(d.totL)} L` : '-', 610, y + 25);
+          ctx.font = 'bold 16px Inter, sans-serif';
+          ctx.fillText((d.amt === 0 && d.hol) ? 'OFF' : inr(d.amt), W - 44, y + 25);
+          ctx.font = '500 16px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          y += rowH;
+        });
+      }
+    } else {
+      if(!rows.length){
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeRect(30, y, W - 60, rowH);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('No packet sales', 44, y + 25);
+        y += rowH;
+      } else {
+        rows.forEach(p => {
+          const v = variantById(p.variant);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.strokeRect(30, y, W - 60, rowH);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillText(v.name, 44, y + 25);
+          ctx.fillText(`${p.qty} x ₹${v.price}`, 260, y + 25);
+          ctx.textAlign = 'right';
+          ctx.fillText(inr(packetAmount(p)), W - 44, y + 25);
+          ctx.textAlign = 'left';
+          y += rowH;
+        });
+      }
+    }
+
+    // Customer Subtotal Bar
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(30, y, W - 60, 38);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeRect(30, y, W - 60, 38);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 16px Inter, sans-serif';
+    ctx.fillText(`Bill: ${inr(sold)}   |   Paid: ${inr(paid)}   |   Balance Due: ${inr(due)}`, 44, y + 25);
+    y += 58;
   });
 
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(W - 32, y); ctx.stroke();
-  y += 36;
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText(`Total Bill: ${inr(grandSold)}   |   Paid: ${inr(grandPaid)}   |   Pending Due: ${inr(grandDue)}`, 32, y);
+  ctx.fillStyle = '#1266e8';
+  ctx.font = 'bold 20px Inter, sans-serif';
+  ctx.fillText(`Total Pending Due (${periodLbl}): ${inr(grandDue)}`, 32, y + 18);
 
   const pdfBase64 = canvasToPdfBase64(canvas);
-  await sendPdfBlobToWhatsApp(pdfBase64, `All_Pending_Bills_${ym}.pdf`, `${dName} - Pending Bills (${periodLbl})`, '');
+  await sendPdfBlobToWhatsApp(pdfBase64, `MilkBook_Bills_${ym}.pdf`, `MilkBook — MILK BILL FOR THIS MONTH (${periodLbl})`, '');
 }
-
 /* ================= BOTTOM SHEET: ADD ENTRY ================= */
 let activeEntryCustomerId = null;
 let entryDate = todayISO;
@@ -2855,7 +2997,7 @@ function renderBilling(){
       </button>
       <span class="text-right shrink-0 flex items-center gap-2.5">
         <button onclick="openBill(${c.id}, '${selectedBillMonth}')" class="font-extrabold ${due>0?'text-orange-600':'text-green-600'} text-[14px]">${due>0?inr(due):'Paid ✓'}</button>
-        <button onclick="sharePrintableBill('${c.id}', '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Printable Bill"><i class="fa-brands fa-whatsapp"></i></button>
+        <button onclick="sharePrintableBill(${c.id}, '${selectedBillMonth}')" class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[16px]" title="Send Printable Bill"><i class="fa-brands fa-whatsapp"></i></button>
       </span>
     </div>`;
   }).join('') || `<p class="py-5 text-center text-[12.5px] text-slate-400">Is filter me koi customer nahi hai.</p>`;
@@ -2944,53 +3086,110 @@ function toggleBillPaidStatus(){
   }
 }
 
+window.syncAllReceivedUI = function(){
+  try {
+    const payMap = (typeof payments === 'object' && payments && !Array.isArray(payments)) ? payments : {};
+    const custList = Array.isArray(customers) ? customers : [];
+    const now = new Date();
+    const curYM = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+    const targetYM = (typeof selectedBillMonth !== 'undefined' && selectedBillMonth) ? selectedBillMonth : curYM;
+
+    let totalRec = 0;
+    Object.keys(payMap).forEach(k => {
+      const v = Number(payMap[k] || 0);
+      if(v > 0) totalRec += v;
+    });
+
+    let totalPen = 0;
+    custList.forEach(c => {
+      if(typeof custDue === 'function'){
+        totalPen += Math.max(0, Number(custDue(c.id, targetYM) || 0));
+      }
+    });
+
+    const fmt2 = (v) => (typeof inr2 === 'function') ? inr2(v) : ('₹' + Number(v || 0).toFixed(2));
+    const fmt0 = (v) => (typeof inr === 'function') ? inr(v) : ('₹' + Math.round(Number(v || 0)));
+
+    const elDashRec = document.getElementById('curMonthReceived');
+    const elDashPen = document.getElementById('curMonthPending');
+    if(elDashRec) elDashRec.textContent = fmt2(totalRec);
+    if(elDashPen) elDashPen.textContent = fmt2(totalPen);
+
+    const elRepPaid = document.getElementById('repPaid');
+    const elRepDue = document.getElementById('repDue');
+    if(elRepPaid) elRepPaid.textContent = fmt0(totalRec);
+    if(elRepDue) elRepDue.textContent = fmt0(totalPen);
+  } catch(e){ console.warn('syncAllReceivedUI:', e); }
+};
+
 function markBillUnpaid(){
   const periodYM = window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
   const c = custById(billCustId);
-  const curPaid = payments[billCustId] || 0;
+  const cid = c ? c.id : billCustId;
+  const curPaid = Number(payments[cid] || payments[String(cid)] || 0);
   if(curPaid <= 0){
     toast('Yeh bill pehle se unpaid hai','fa-circle-info');
     return;
   }
-  let revertAmt = 0;
   for(let i = paymentHistory.length - 1; i >= 0; i--){
-    if(String(paymentHistory[i].cust) === String(billCustId)){
-      revertAmt = Number(paymentHistory[i].amount) || 0;
+    if(String(paymentHistory[i].cust) === String(cid)){
       paymentHistory.splice(i, 1);
       break;
     }
   }
-  if(revertAmt <= 0) revertAmt = curPaid;
-  payments[billCustId] = Math.max(0, curPaid - revertAmt);
-  if(payments[billCustId] === 0) delete payments[billCustId];
+  payments[cid] = 0;
+  delete payments[cid];
+  delete payments[String(cid)];
+  window.payments = payments;
 
   persistData();
-  $('billPaid').textContent = inr(payments[billCustId] || 0);
-  $('billDue').textContent = inr(custDue(billCustId, periodYM));
+  $('billPaid').textContent = inr(0);
+  $('billDue').textContent = inr(custDue(cid, periodYM));
   updateBillPaidBtnState(periodYM);
   toast(`${c ? c.name : 'Customer'} ka bill wapas Unpaid ho gaya ↺`);
-  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){} renderBilling(); if(typeof renderReports==='function') renderReports(); renderCustomers(); if(typeof updateReportsInsights==='function') updateReportsInsights(); if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
+
+  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){}
+  if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
+  if(typeof renderDashboard==='function') renderDashboard();
+  if(typeof renderBilling==='function') renderBilling();
+  if(typeof renderReports==='function') renderReports();
+  if(typeof renderCustomers==='function') renderCustomers();
 }
 
 function receivePayment(){
   const periodYM = window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  const c = custById(billCustId); const due = custDue(billCustId, periodYM);
-  if(due<=0){ toast('Is customer ka koi due nahi hai','fa-circle-check'); updateBillPaidBtnState(periodYM); return; }
-  payments[billCustId] = (payments[billCustId]||0) + due;
-  paymentHistory.push({ id: Date.now(), cust: billCustId, date: todayISO, amount: due, note: 'Bill Paid' });
-  persistData();
-  $('billPaid').textContent = inr(payments[billCustId]);
-  $('billDue').textContent = inr(custDue(billCustId, periodYM));
-  updateBillPaidBtnState(periodYM);
-  toast(`${c.name} ka full payment (${inr(due)}) receive ho gaya ✓`);
-  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){} renderBilling(); if(typeof renderReports==='function') renderReports(); renderCustomers(); if(typeof updateReportsInsights==='function') updateReportsInsights(); if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
-}
+  const c = custById(billCustId);
+  const cid = c ? c.id : billCustId;
+  const due = Number(custDue(cid, periodYM) || 0);
+  if(due <= 0){
+    toast('Is customer ka koi due nahi hai','fa-circle-check');
+    updateBillPaidBtnState(periodYM);
+    return;
+  }
+  const prevPaid = Number(payments[cid] || payments[String(cid)] || 0);
+  payments[cid] = prevPaid + due;
+  window.payments = payments;
+  paymentHistory.push({ id: Date.now(), cust: cid, date: todayISO, amount: due, note: 'Bill Paid' });
 
+  persistData();
+  $('billPaid').textContent = inr(payments[cid]);
+  $('billDue').textContent = inr(custDue(cid, periodYM));
+  updateBillPaidBtnState(periodYM);
+  toast(`${c ? c.name : 'Customer'} ka full payment (${inr(due)}) receive ho gaya ✓`);
+
+  try{ if(typeof saveCurrentStableAccount==='function') saveCurrentStableAccount(); }catch(e){}
+  if(typeof updateMonthSalesCards==='function') updateMonthSalesCards();
+  if(typeof renderDashboard==='function') renderDashboard();
+  if(typeof renderBilling==='function') renderBilling();
+  if(typeof renderReports==='function') renderReports();
+  if(typeof renderCustomers==='function') renderCustomers();
+}
 function buildBillCanvas(custId, ym){
   const periodYM = ym || selectedBillMonth || todayISO.slice(0,7);
   window._activeBillYM = periodYM;
   setTimeout(() => updateBillPaidBtnState(periodYM), 0);
   const c = custById(custId);
+  if(c) custId = c.id;
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name : 'My Dairy';
   const dMeta = [dairyInfo?.place, dairyInfo?.phone].filter(Boolean).join(' • ');
 
@@ -3039,11 +3238,11 @@ function buildBillCanvas(custId, ym){
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 34px Inter, sans-serif';
-  ctx.fillText(dName, 36, 56);
+  ctx.fillText('MilkBook', 36, 56);
 
   ctx.fillStyle = '#dbeafe';
   ctx.font = '600 20px Inter, sans-serif';
-  ctx.fillText(dMeta || 'MilkBook — Milk Bill Receipt', 36, 90);
+  ctx.fillText('MILK BILL FOR THIS MONTH', 36, 90);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffffff';
@@ -3345,62 +3544,128 @@ function normalizeWaPhone(rawPhone){
 function buildCustomerBillText(custId, periodYM){
   const c = custById(custId);
   if(!c) return "";
+  custId = c.id;
   const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
   const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "MilkBook";
   const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
+  const appMode = (typeof mode !== "undefined") ? mode : "loose";
+
+  const padR = (s, n) => String(s).length >= n ? String(s).slice(0, n) : String(s) + " ".repeat(n - String(s).length);
+  const padL = (s, n) => String(s).length >= n ? String(s).slice(0, n) : " ".repeat(n - String(s).length) + String(s);
+
+  if (appMode !== "loose") {
+    const pRows = (typeof packetSales !== "undefined" ? packetSales : []).filter(p => String(p.cust) === String(custId) && (!p.date || String(p.date).startsWith(ym)));
+    let totPkts = 0, totAmt = 0;
+    const tLines = [
+      padR("Item", 13) + "|" + padL("Qty", 5) + "|" + padL("Amt", 7),
+      "-------------+-----+-------"
+    ];
+    pRows.forEach(p => {
+      const v = (typeof variantById === "function") ? variantById(p.variant) : { name: "Packet", price: 0 };
+      const q = Number(p.qty || 0);
+      const amt = (typeof packetAmount === "function") ? Number(packetAmount(p) || 0) : (q * Number(v.price || 0));
+      totPkts += q;
+      totAmt += amt;
+      tLines.push(padR(v.name || "Packet", 13) + "|" + padL(q, 5) + "|" + padL("₹" + Math.round(amt), 7));
+    });
+    const paidAmt = Number((typeof payments !== "undefined" && payments[custId]) || 0);
+    const netDue = Math.round((typeof custDue === "function") ? custDue(custId, ym) : (totAmt - paidAmt));
+
+    return [
+      "*MilkBook — MILK BILL FOR THIS MONTH*",
+      "Customer: *" + c.name + "*" + (c.card ? " (Card " + c.card + ")" : ""),
+      "Month: *" + periodLbl + "*",
+      pRows.length ? "```\n" + tLines.join("\n") + "\n```" : "_No packet entries for this month_",
+      "Total Packets: *" + totPkts + "*",
+      "Total Bill: *₹" + Math.round(totAmt) + "*",
+      paidAmt > 0 ? "Paid Amount: ₹" + Math.round(paidAmt) : null,
+      "*Net Balance Due: ₹" + netDue + "*",
+      "Thank you! - MilkBook"
+    ].filter(Boolean).join("\n");
+  }
+
+  const rows = (typeof custMonthList === "function")
+    ? custMonthList(custId, ym).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.shift || "").localeCompare(String(b.shift || "")))
+    : [];
+  const hols = (typeof customerHolidays !== "undefined" ? customerHolidays : [])
+    .filter(h => String(h.cust) === String(custId) && String(h.date || "").startsWith(ym));
 
   let bufL = 0, cowL = 0, totAmt = 0;
-  const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
-    .filter(e => e && String(e.cust || e.custId) === String(custId) && e.date && e.date.startsWith(ym) && !e.isHoliday)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
+  const dayMap = {};
 
-  const bRate = parseFloat(c.bufRate || c.buffaloRate || (dairyInfo && (dairyInfo.bufRate || dairyInfo.buffaloRate)) || 0);
-  const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
+  rows.forEach(item => {
+    const dt = String(item.date || "");
+    if (!dayMap[dt]) dayMap[dt] = { date: dt, am: [], pm: [], amt: 0, hol: null };
+    const sh = String(item.shift || "").toUpperCase();
+    const b = Number(item.buf || 0);
+    const cw = Number(item.cow || 0);
+    const ex = Number(item.extra || 0);
+    const rowAmt = (typeof entryAmount === "function") ? Number(entryAmount(item) || 0) : 0;
 
-  const entryLines = [];
-  custEntries.forEach(e => {
-    const b = parseFloat(e.buf ?? e.buffalo ?? 0);
-    const cw = parseFloat(e.cow ?? 0);
-    const ex = parseFloat(e.extra ?? e.ex ?? 0);
-    const rowAmt = (b * bRate) + (cw * cRate) + ex;
     bufL += b;
     cowL += cw;
     totAmt += rowAmt;
+    dayMap[dt].amt += rowAmt;
 
-    const shiftLbl = e.shift === "AM" ? "Morning" : (e.shift === "PM" ? "Evening" : (e.shift || ""));
-    const dtLbl = (typeof fmtShort === "function") ? fmtShort(e.date) : e.date;
     const parts = [];
-    if(b > 0) parts.push("Buf " + (+b.toFixed(2)) + "L");
-    if(cw > 0) parts.push("Cow " + (+cw.toFixed(2)) + "L");
-    if(ex > 0) parts.push("Extra ₹" + Math.round(ex));
-    if(parts.length){
-      entryLines.push("• " + dtLbl + " (" + shiftLbl + "): " + parts.join(", ") + " = ₹" + Math.round(rowAmt));
+    if (b > 0) parts.push("B:" + (+b.toFixed(2)));
+    if (cw > 0) parts.push("C:" + (+cw.toFixed(2)));
+    if (ex > 0) parts.push("+₹" + Math.round(ex));
+    const lbl = parts.join(" ");
+
+    if (sh === "PM") {
+      if (lbl) dayMap[dt].pm.push(lbl);
+    } else {
+      if (lbl) dayMap[dt].am.push(lbl);
     }
   });
 
-  const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
-    .filter(p => p && String(p.cust || p.custId) === String(custId) && ((p.ym || p.month || (p.date ? p.date.slice(0,7) : '')) === ym))
-    .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+  hols.forEach(h => {
+    const dt = String(h.date || "");
+    if (!dayMap[dt]) dayMap[dt] = { date: dt, am: [], pm: [], amt: 0, hol: h.reason || "OFF" };
+    else if (!dayMap[dt].hol) dayMap[dt].hol = h.reason || "OFF";
+  });
 
+  const dayRows = Object.values(dayMap).sort((a, b) => a.date.localeCompare(b.date));
+
+  const tableLines = [
+    padR("Date", 6) + "|" + padR("Morn", 7) + "|" + padR("Eve", 7) + "|" + padL("Amt", 6),
+    "------+-------+-------+------"
+  ];
+
+  dayRows.forEach(d => {
+    const shortDt = (typeof fmtShort === "function") ? fmtShort(d.date) : d.date.slice(5);
+    const amTxt = d.am.length ? d.am.join(",") : (d.hol ? "OFF" : "-");
+    const pmTxt = d.pm.length ? d.pm.join(",") : (d.hol ? "OFF" : "-");
+    const amtTxt = (d.amt === 0 && d.hol) ? "OFF" : ("₹" + Math.round(d.amt));
+    tableLines.push(
+      padR(shortDt, 6) + "|" +
+      padR(amTxt, 7) + "|" +
+      padR(pmTxt, 7) + "|" +
+      padL(amtTxt, 6)
+    );
+  });
+
+  const totalBillAmt = Math.round((typeof custSold === "function") ? Number(custSold(custId, ym) || totAmt) : totAmt);
+  const paidAmt = Math.round(Number((typeof payments !== "undefined" && payments[custId]) || 0));
+  const netDue = Math.round((typeof custDue === "function") ? Number(custDue(custId, ym)) : (totalBillAmt - paidAmt));
   const totLiters = +(bufL + cowL).toFixed(2);
-  const netDue = Math.round(totAmt - paidAmt);
+
+  const bRate = Number(c.bufRate || (dairyInfo && dairyInfo.bufRate) || 0);
+  const cRate = Number(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
 
   return [
-    "*" + dName + " — MILK BILL*",
-    "------------------------",
-    "Customer: *" + c.name + "*" + (c.card ? " (" + c.card + ")" : ""),
+    "*MilkBook — MILK BILL FOR THIS MONTH*",
+    "Customer: *" + c.name + "*" + (c.card ? " (Card " + c.card + ")" : ""),
     "Month: *" + periodLbl + "*",
-    "------------------------",
-    ...(entryLines.length <= 45 ? entryLines : ["Total Entries: " + custEntries.length + " shifts"]),
-    "------------------------",
-    bufL > 0 ? "Buffalo Total: *" + (+bufL.toFixed(2)) + " L* (₹" + bRate + "/L)" : null,
-    cowL > 0 ? "Cow Total: *" + (+cowL.toFixed(2)) + " L* (₹" + cRate + "/L)" : null,
+    dayRows.length ? "```\n" + tableLines.join("\n") + "\n```" : "_No entries found for this month_",
+    bufL > 0 ? "Buffalo: *" + (+bufL.toFixed(2)) + " L* (₹" + bRate + "/L)" : null,
+    cowL > 0 ? "Cow: *" + (+cowL.toFixed(2)) + " L* (₹" + cRate + "/L)" : null,
     "Total Milk: *" + totLiters + " L*",
-    "Total Bill Amount: *₹" + Math.round(totAmt) + "*",
-    paidAmt > 0 ? "Paid Amount: ₹" + Math.round(paidAmt) : null,
+    "Total Bill: *₹" + totalBillAmt + "*",
+    paidAmt > 0 ? "Paid Amount: ₹" + paidAmt : null,
     "*Net Balance Due: ₹" + netDue + "*",
-    "------------------------",
-    "Thank you! - " + dName
+    "Thank you! - MilkBook"
   ].filter(Boolean).join("\n");
 }
 
@@ -3411,8 +3676,8 @@ function getDirectWhatsAppUrl(custId, periodYM){
   const encodedText = encodeURIComponent(buildCustomerBillText(custId, periodYM));
   const isAndroid = /Android/i.test(navigator.userAgent || "") || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   return isAndroid
-    ? ("https://api.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText)
-    : ("https://web.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText);
+    ? ("[https://api.whatsapp.com/send?phone=](https://api.whatsapp.com/send?phone=)" + waNum + "&text=" + encodedText)
+    : ("[https://web.whatsapp.com/send?phone=](https://web.whatsapp.com/send?phone=)" + waNum + "&text=" + encodedText);
 }
 
 function openDirectWhatsAppChat(custId, periodYM){
@@ -3423,76 +3688,18 @@ function openDirectWhatsAppChat(custId, periodYM){
     return;
   }
 
-  const ym = periodYM || window._activeBillYM || selectedBillMonth || todayISO.slice(0,7);
-  const dName = (dairyInfo && dairyInfo.name) ? dairyInfo.name.trim() : "MilkBook";
-  const periodLbl = (typeof fmtMonthYear === "function") ? fmtMonthYear(ym) : ym;
-
-  let bufL = 0, cowL = 0, totAmt = 0;
-  const custEntries = (Array.isArray(entries) ? entries : Object.values(entries || {}).flat())
-    .filter(e => e && String(e.cust || e.custId) === String(custId) && e.date && e.date.startsWith(ym) && !e.isHoliday)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.shift || "").localeCompare(String(b.shift || "")));
-
-  const bRate = parseFloat(c.bufRate || c.buffaloRate || (dairyInfo && (dairyInfo.bufRate || dairyInfo.buffaloRate)) || 0);
-  const cRate = parseFloat(c.cowRate || (dairyInfo && dairyInfo.cowRate) || 0);
-
-  const entryLines = [];
-  custEntries.forEach(e => {
-    const b = parseFloat(e.buf ?? e.buffalo ?? 0);
-    const cw = parseFloat(e.cow ?? 0);
-    const ex = parseFloat(e.extra ?? e.ex ?? 0);
-    const rowAmt = (b * bRate) + (cw * cRate) + ex;
-    bufL += b;
-    cowL += cw;
-    totAmt += rowAmt;
-
-    const shiftLbl = e.shift === "AM" ? "Morning" : (e.shift === "PM" ? "Evening" : (e.shift || ""));
-    const dtLbl = (typeof fmtShort === "function") ? fmtShort(e.date) : e.date;
-    const parts = [];
-    if(b > 0) parts.push("Buf " + (+b.toFixed(2)) + "L");
-    if(cw > 0) parts.push("Cow " + (+cw.toFixed(2)) + "L");
-    if(ex > 0) parts.push("Extra ₹" + Math.round(ex));
-    if(parts.length){
-      entryLines.push("• " + dtLbl + " (" + shiftLbl + "): " + parts.join(", ") + " = ₹" + Math.round(rowAmt));
-    }
-  });
-
-  const paidAmt = (Array.isArray(payments) ? payments : Object.values(payments || {}).flat())
-    .filter(p => p && String(p.cust || p.custId) === String(custId) && ((p.ym || p.month || (p.date ? p.date.slice(0,7) : '')) === ym))
-    .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
-
-  const totLiters = +(bufL + cowL).toFixed(2);
-  const netDue = Math.round(totAmt - paidAmt);
-
-  const billTextLines = [
-    "*" + dName + " — MILK BILL*",
-    "------------------------",
-    "Customer: *" + c.name + "*" + (c.card ? " (" + c.card + ")" : ""),
-    "Month: *" + periodLbl + "*",
-    "------------------------",
-    ...(entryLines.length <= 45 ? entryLines : ["Total Entries: " + custEntries.length + " shifts"]),
-    "------------------------",
-    bufL > 0 ? "Buffalo Total: *" + (+bufL.toFixed(2)) + " L* (₹" + bRate + "/L)" : null,
-    cowL > 0 ? "Cow Total: *" + (+cowL.toFixed(2)) + " L* (₹" + cRate + "/L)" : null,
-    "Total Milk: *" + totLiters + " L*",
-    "Total Bill Amount: *₹" + Math.round(totAmt) + "*",
-    paidAmt > 0 ? "Paid Amount: ₹" + Math.round(paidAmt) : null,
-    "*Net Balance Due: ₹" + netDue + "*",
-    "------------------------",
-    "Thank you! - " + dName
-  ].filter(Boolean).join("\n");
-
+  const billTextLines = buildCustomerBillText(custId, periodYM);
   const encodedText = encodeURIComponent(billTextLines);
   const isAndroid = /Android/i.test(navigator.userAgent || "") || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
   if (isAndroid) {
-    const apiWaUrl = "https://api.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText;
+    const apiWaUrl = "[https://api.whatsapp.com/send?phone=](https://api.whatsapp.com/send?phone=)" + waNum + "&text=" + encodedText;
     window.open(apiWaUrl, "_system");
   } else {
-    const webWaUrl = "https://web.whatsapp.com/send?phone=" + waNum + "&text=" + encodedText;
+    const webWaUrl = "[https://web.whatsapp.com/send?phone=](https://web.whatsapp.com/send?phone=)" + waNum + "&text=" + encodedText;
     window.open(webWaUrl, "_blank", "noopener,noreferrer");
   }
 }
-
 async function sendPdfBlobToWhatsApp(pdfBase64, fileName, titleText, custPhone){
   const waNum = normalizeWaPhone(custPhone);
   if(waNum && navigator.clipboard && navigator.clipboard.writeText){
@@ -3553,6 +3760,7 @@ async function sendPdfBlobToWhatsApp(pdfBase64, fileName, titleText, custPhone){
 function showWhatsAppPdfChoiceModal(custId, periodYM){
   const c = custById(custId);
   if(!c) return;
+  custId = c.id;
   const waNum = normalizeWaPhone(c.phone);
   const directUrl = waNum ? getDirectWhatsAppUrl(custId, periodYM) : "";
 
@@ -3911,6 +4119,17 @@ function updateMonthSalesCards(){
     setTxt('curMonthCow', c.cow.toFixed(1) + ' L');
     setTxt('curMonthMilk', c.totalL.toFixed(1) + ' L');
     setTxt('curMonthMilkSales', '₹' + c.milkAmt.toFixed(2));
+    try {
+      const pObj = (typeof payments === 'object' && payments) ? payments : (window.payments || {});
+      let totRec = 0;
+      Object.keys(pObj).forEach(k => { const val = Number(pObj[k] || 0); if(val > 0) totRec += val; });
+      let totPen = 0;
+      (Array.isArray(customers) ? customers : []).forEach(cust => {
+        if(typeof custDue === 'function') totPen += Math.max(0, Number(custDue(cust.id, curYM) || 0));
+      });
+      setTxt('curMonthReceived', typeof inr2 === 'function' ? inr2(totRec) : ('₹' + totRec.toFixed(2)));
+      setTxt('curMonthPending', typeof inr2 === 'function' ? inr2(totPen) : ('₹' + totPen.toFixed(2)));
+    } catch(e){}
     setTxt('curMonthOther', '₹' + c.otherAmt.toFixed(2));
     setTxt('curMonthAvg', '₹' + (c.totalAmt / dayNum).toFixed(2));
 
@@ -4576,72 +4795,49 @@ window.closeSheet = function(){
   document.getElementById('editEntrySheet')?.classList.remove('open');
   document.body.style.overflow='';
 };
-// === 5. PHONEBOOK CONTACTS PERMISSION & AUTO-FILL IN ADD CUSTOMER ===
-let phoneContactsCache = [];
-let phoneContactsLoaded = false;
-
+// === 5. ZERO-PERMISSION NATIVE CONTACT PICKER & AUTO-FILL IN ADD CUSTOMER ===
 function clean10DigitPhone(raw){
   const d = String(raw || '').replace(/\D/g, '');
   if(d.length > 10) return d.slice(-10);
   return d;
 }
 
-async function ensurePhoneContactsLoaded(forcePrompt){
-  const cap = window.Capacitor;
-  const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
-  if(!ContactsPlugin){
-    if(forcePrompt) alert('Contacts plugin load nahi hua hai (APK rebuild zaroori hai).');
-    return false;
-  }
-
+window.__onNativeContactPicked = function(data){
   try {
-    let perm = await ContactsPlugin.checkPermissions();
-    if(perm.contacts !== 'granted'){
-      if(!forcePrompt && phoneContactsLoaded) return false;
-      perm = await ContactsPlugin.requestPermissions();
+    const name = String((data && data.name) || '').trim();
+    const phone = clean10DigitPhone((data && data.phone) || '');
+    const nameInp = document.getElementById('fName');
+    const phoneInp = document.getElementById('fPhone');
+    const box = document.getElementById('contactSuggestBox');
+    if(nameInp && name) nameInp.value = name;
+    if(phoneInp && phone) phoneInp.value = phone;
+    if(box) box.classList.add('hidden');
+    if(name || phone){
+      toast(`Contact selected: ${name || 'Customer'}${phone ? ' (' + phone + ')' : ''} ✓`);
+    } else {
+      toast('Selected contact me mobile number nahi mila');
     }
-    if(perm.contacts !== 'granted'){
-      if(forcePrompt) alert('Phone Settings -> Apps -> MilkBook -> Permissions me jaakar Contacts permission Allow karein.');
-      return false;
-    }
-
-    if(!phoneContactsCache.length){
-      const res = await ContactsPlugin.getContacts({
-        projection: { name: true, phones: true }
-      });
-      const list = (res && res.contacts) ? res.contacts : [];
-      const flat = [];
-      list.forEach(ct => {
-        const displayName = (ct.name && (ct.name.display || [ct.name.given, ct.name.family].filter(Boolean).join(' '))) || ct.displayName || '';
-        const phones = Array.isArray(ct.phones) ? ct.phones : [];
-        if(displayName && phones.length){
-          const firstNum = clean10DigitPhone(phones[0].number || phones[0].value || '');
-          if(firstNum) flat.push({ name: displayName.trim(), phone: firstNum });
-        }
-      });
-      phoneContactsCache = flat;
-    }
-    phoneContactsLoaded = true;
-    return true;
   } catch(e){
-    console.warn('Contacts load error:', e);
-    if(forcePrompt) alert('Contacts load error: ' + (e && e.message ? e.message : JSON.stringify(e)));
-    return false;
+    console.warn('Native contact pick callback error:', e);
   }
-}
+};
 
-async function onCustomerNameInputFilter(query){
+function onCustomerNameInputFilter(query){
   const box = document.getElementById('contactSuggestBox');
   if(!box) return;
-  if(!phoneContactsCache.length && !phoneContactsLoaded){
-    await ensurePhoneContactsLoaded(false);
-  }
   const q = String(query || '').trim().toLowerCase();
-  if(!q || !phoneContactsCache.length){
+  const existing = (typeof customers !== 'undefined' && Array.isArray(customers))
+    ? customers
+        .filter(c => c && c.name && clean10DigitPhone(c.phone))
+        .map(c => ({ name: c.name, phone: clean10DigitPhone(c.phone) }))
+    : [];
+
+  if(!q || !existing.length){
     box.classList.add('hidden');
     return;
   }
-  const matches = phoneContactsCache
+
+  const matches = existing
     .filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q))
     .slice(0, 8);
 
@@ -4670,42 +4866,23 @@ function selectSuggestedContact(name, phone){
   toast(`Contact selected: ${name} (${phone}) ✓`);
 }
 
-async function pickCustomerFromPhonebook(){
+function pickCustomerFromPhonebook(){
   const box = document.getElementById("contactSuggestBox");
-  const cap = window.Capacitor;
-  const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
+  if(box) box.classList.add("hidden");
 
-  if(!ContactsPlugin){
-    const existing = (customers || [])
-      .filter(c => c && c.name && clean10DigitPhone(c.phone))
-      .map(c => ({ name: c.name, phone: clean10DigitPhone(c.phone) }));
-    if(box && existing.length){
-      box.innerHTML = existing.slice(0, 15).map(m => {
-        const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
-        return '<button type="button" onclick="selectSuggestedContact(\'' + safeName + '\', \'' + m.phone + '\')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">' +
-          '<span class="font-bold text-[12.5px] text-slate-800 truncate">' + m.name + '</span>' +
-          '<span class="text-[11.5px] font-extrabold text-blue-600 shrink-0">' + m.phone + '</span>' +
-        '</button>';
-      }).join("");
-      box.classList.remove("hidden");
-      toast("Saved customers list khuli hai (Phonebook APK par chalega)");
-    } else {
-      toast("Phonebook contacts sirf mobile APK par load honge","fa-address-book");
-    }
+  if(window.AndroidContactPicker && typeof window.AndroidContactPicker.pick === "function"){
+    window.AndroidContactPicker.pick();
     return;
   }
 
-  toast("Contacts load ho rahe hain...","fa-address-book");
-  const ok = await ensurePhoneContactsLoaded(true);
-  if(!ok) return;
+  const existing = (typeof customers !== 'undefined' && Array.isArray(customers))
+    ? customers
+        .filter(c => c && c.name && clean10DigitPhone(c.phone))
+        .map(c => ({ name: c.name, phone: clean10DigitPhone(c.phone) }))
+    : [];
 
-  if(box && phoneContactsCache.length){
-    const q = (document.getElementById("fName")?.value || "").trim().toLowerCase();
-    const listToShow = q
-      ? phoneContactsCache.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q)).slice(0, 25)
-      : phoneContactsCache.slice(0, 30);
-
-    box.innerHTML = listToShow.map(m => {
+  if(box && existing.length){
+    box.innerHTML = existing.slice(0, 15).map(m => {
       const safeName = m.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
       return '<button type="button" onclick="selectSuggestedContact(\'' + safeName + '\', \'' + m.phone + '\')" class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2">' +
         '<span class="font-bold text-[12.5px] text-slate-800 truncate">' + m.name + '</span>' +
@@ -4713,19 +4890,17 @@ async function pickCustomerFromPhonebook(){
       '</button>';
     }).join("");
     box.classList.remove("hidden");
-    toast(phoneContactsCache.length + " contacts loaded — naam chunein ✓");
+    toast("Saved customers list khuli hai (Phonebook APK par chalega)");
   } else {
-    alert("Phonebook me koi 10-digit mobile number wala contact nahi mila.");
+    toast("Phonebook picker mobile APK par khulega","fa-address-book");
   }
 }
 
-// Hook Add Customer modal open to request Contacts permission & preload phonebook
 const _origOpenCustModal = window.openCustomerModal;
 if(typeof _origOpenCustModal === 'function'){
   window.openCustomerModal = function(custId){
     _origOpenCustModal(custId);
     document.getElementById('contactSuggestBox')?.classList.add('hidden');
-    ensurePhoneContactsLoaded(true);
   };
 }
 document.addEventListener('click', function(e){
@@ -4734,8 +4909,7 @@ document.addEventListener('click', function(e){
   if(box && e.target !== nameInp && !box.contains(e.target)){
     box.classList.add('hidden');
   }
-});
-// === 6. QUICK < > DATE STEPPER HELPERS FOR ENTRY SCREENS ===
+});// === 6. QUICK < > DATE STEPPER HELPERS FOR ENTRY SCREENS ===
 function addDaysToISO(isoStr, deltaDays){
   const parts = String(isoStr || todayISO).split('-').map(Number);
   const dt = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + deltaDays);
@@ -5628,7 +5802,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
     </div>
 
     <div class="flex-1 overflow-y-auto p-4 space-y-4 pb-12 max-w-[480px] w-full mx-auto">
-      <!-- Intro Card -->
+      <!-- Intro Card + Live Links -->
       <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
         <div class="flex items-start gap-3">
           <span class="w-10 h-10 rounded-xl bg-blue-50 text-[#0077f5] flex items-center justify-center text-[17px] shrink-0 mt-0.5"><i class="fa-solid fa-shield"></i></span>
@@ -5643,6 +5817,18 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
         <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1 marker:text-[#0077f5]">
           <li>By using the App, you agree to the collection and use of information in accordance with this Privacy Policy.</li>
         </ul>
+
+        <!-- Live Policy & Account Deletion Quick Links -->
+        <div class="pt-1 grid grid-cols-1 gap-2">
+          <a href="https://sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between bg-blue-50/80 border border-blue-100 rounded-xl px-3.5 py-2.5 text-[#0077f5] font-bold text-[12.5px] active:scale-[0.99] transition">
+            <span class="flex items-center gap-2"><i class="fa-solid fa-globe"></i> View Live Privacy Policy (Web)</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+          </a>
+          <a href="https://sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html#account-deletion" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between bg-rose-50/80 border border-rose-100 rounded-xl px-3.5 py-2.5 text-rose-600 font-bold text-[12.5px] active:scale-[0.99] transition">
+            <span class="flex items-center gap-2"><i class="fa-solid fa-user-xmark"></i> Account &amp; Data Deletion Page</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+          </a>
+        </div>
       </div>
 
       <!-- 1. INFORMATION WE COLLECT -->
@@ -5652,7 +5838,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
           <div class="space-y-1.5">
             <div class="font-bold text-[15px] text-slate-800">1.1 Account Information (Google Sign-In)</div>
             <p class="text-[13px] text-slate-600 leading-relaxed">
-              When you sign in using your Google Account, we collect your <strong class="text-slate-800">name, email address, and profile picture</strong> (if provided by Google) strictly for authentication, account setup, and cloud sync.
+              When you sign in using your Google Account, we collect your <strong class="text-slate-800">name, email address, user ID, and profile picture</strong> (if provided by Google) strictly for authentication, account setup, and cloud sync.
             </p>
           </div>
           <div class="pt-3.5 space-y-1.5">
@@ -5663,9 +5849,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
             </ul>
           </div>
           <div class="pt-3.5 space-y-1.5">
-            <div class="font-bold text-[15px] text-slate-800">1.3 Customer Records</div>
+            <div class="font-bold text-[15px] text-slate-800">1.3 Customer Records &amp; Optional Contact Picker</div>
             <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1.5 marker:text-[#0077f5]">
-              <li>Customer name, mobile number, address, and delivery assignment</li>
+              <li>Customer name, mobile number, address, and delivery assignment entered or imported by you</li>
+              <li><strong class="text-slate-800">Optional Contact Import:</strong> If you choose to import a customer from your phonebook using the system Contact Picker, only the selected contact's name and phone number are imported into your dairy ledger.</li>
               <li>Customer milk subscription plans, holidays, and ledger balances</li>
             </ul>
           </div>
@@ -5678,10 +5865,10 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
             </ul>
           </div>
           <div class="pt-3.5 space-y-1.5">
-            <div class="font-bold text-[15px] text-slate-800">1.5 Device &amp; Technical Information</div>
+            <div class="font-bold text-[15px] text-slate-800">1.5 Device, Location &amp; Ad Identifiers</div>
             <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1.5 marker:text-[#0077f5]">
-              <li>Device model, Android OS version, App version, and crash logs</li>
-              <li>Advertising ID and basic usage diagnostics to ensure app stability, security, and performance</li>
+              <li>Device model, Android OS version, App version, crash logs, and performance diagnostics</li>
+              <li>App interactions, approximate location (derived via IP address), and Advertising ID / Firebase Installation ID used for analytics, fraud prevention, and serving ads</li>
             </ul>
           </div>
         </div>
@@ -5697,7 +5884,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
             <li>Manage daily milk entries, customer ledgers, automated monthly bills, and expenses</li>
             <li>Generate shareable PDF bills and reports when requested by you</li>
             <li>Provide customer support, fix bugs, and improve App features</li>
-            <li>Prevent unauthorized access, fraud, or misuse</li>
+            <li>Display relevant ads, measure ad performance, and prevent unauthorized access or fraud</li>
           </ul>
         </div>
       </div>
@@ -5718,7 +5905,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
               We <strong class="text-slate-800">never sell, rent, or trade</strong> your personal, customer, or dairy business data to third parties for marketing purposes.
             </p>
             <p class="text-[13px] text-slate-600 leading-relaxed">
-              Information is shared only when you explicitly share a bill/report (e.g., via WhatsApp or PDF), with essential infrastructure providers (such as cloud hosting), or when required by applicable law.
+              Your dairy records are shared only when you explicitly share a bill/report (e.g., via WhatsApp or PDF). Technical identifiers (such as Advertising ID, app interactions, crash diagnostics, and approximate IP location) are shared with integrated analytics and advertising SDKs (Google AdMob, Meta Audience Network, and Firebase) to deliver ads, analytics, and security.
             </p>
           </div>
         </div>
@@ -5755,8 +5942,8 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
         <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2">
           <p class="text-[13px] text-slate-600 leading-relaxed">The App integrates trusted third-party services that operate under their own privacy policies:</p>
           <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1.5 marker:text-[#0077f5]">
-            <li><strong class="text-slate-800">Google Sign-In &amp; Firebase:</strong> For secure authentication, cloud messaging, and crash diagnostics</li>
-            <li><strong class="text-slate-800">Google AdMob / Meta Audience Network:</strong> To display advertisements that help keep the App accessible</li>
+            <li><strong class="text-slate-800">Google Sign-In &amp; Firebase:</strong> For secure authentication, cloud database sync, and crash diagnostics</li>
+            <li><strong class="text-slate-800">Google AdMob &amp; Meta Audience Network:</strong> To display advertisements that help keep the App accessible</li>
           </ul>
         </div>
       </div>
@@ -5764,13 +5951,18 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
       <!-- 5. DATA RETENTION & YOUR RIGHTS -->
       <div class="space-y-1.5">
         <div class="text-[11.5px] font-extrabold tracking-wider text-[#0077f5] uppercase px-1">5. DATA RETENTION &amp; YOUR RIGHTS</div>
-        <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-2">
+        <div class="bg-white rounded-[20px] shadow-sm border border-slate-100 p-4 space-y-3">
           <p class="text-[13px] text-slate-600 leading-relaxed">Your dairy records remain stored as long as your account is active so you can access your historical ledgers and bills anytime.</p>
           <ul class="list-disc pl-5 text-[13px] text-slate-600 space-y-1.5 marker:text-[#0077f5]">
             <li><strong class="text-slate-800">Edit or Export:</strong> You can view, edit, or export your customer and billing records directly inside the App.</li>
-            <li><strong class="text-slate-800">In-App Account Deletion:</strong> You can permanently delete your account and associated server data anytime via <strong class="text-slate-800">More &amp; Setting &rarr; Delete Account</strong> inside the App, or by emailing us.</li>
+            <li><strong class="text-slate-800">In-App Account Deletion:</strong> You can permanently delete your account and associated server data anytime via <strong class="text-slate-800">More &amp; Setting &rarr; Delete Account</strong> inside the App.</li>
+            <li><strong class="text-slate-800">Online Deletion Request:</strong> You can also submit a deletion request online via our <a href="https://sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html#account-deletion" target="_blank" rel="noopener noreferrer" class="text-[#0077f5] font-bold underline">Account &amp; Data Deletion Page</a> or by emailing us.</li>
             <li><strong class="text-slate-800">Revoke Access:</strong> You may revoke Google Sign-In permissions at any time from your Google Account settings.</li>
           </ul>
+          <a href="https://sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html#account-deletion" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-rose-600 font-bold text-[13px] active:scale-[0.99] transition">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Request Account / Data Deletion Online</span>
+          </a>
         </div>
       </div>
 
@@ -5793,13 +5985,16 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
             <i class="fa-solid fa-envelope"></i>
             <span>sushiljangid570@gmail.com</span>
           </a>
+          <a href="https://sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5 text-[#0077f5] font-bold text-[13px]">
+            <i class="fa-solid fa-link"></i>
+            <span class="truncate">sushiljangidapps.blogspot.com/p/privacy-policy-milkbook.html</span>
+          </a>
         </div>
       </div>
 
       <div class="text-center text-[11.5px] text-slate-400 pt-1">2026 Sushil Jangid.</div>
     </div>
   </div>
-
   <!-- ===== TERMS & CONDITIONS SLIDE OVERLAY ===== -->
   <div id="termsSlidePage" class="fixed inset-0 z-[1350] bg-[#f4f7fb] flex flex-col translate-x-full transition-transform duration-300 ease-out pointer-events-none">
     <div class="bg-[#0077f5] text-white px-4 py-3.5 flex items-center gap-3 shadow-sm shrink-0">
@@ -6405,24 +6600,7 @@ function sendDueWhatsAppReminder(custName, phone, dueAmt, creditAmt){
 </script>
 <script>
 // === REQUEST CONTACTS PERMISSION ON APP LAUNCH ===
-window.addEventListener('DOMContentLoaded', function(){
-  if(window.dkhEarlyContactsPermAsked) return;
-  window.dkhEarlyContactsPermAsked = true;
-  setTimeout(async function(){
-    try {
-      const cap = window.Capacitor;
-      const ContactsPlugin = cap && cap.Plugins && cap.Plugins.Contacts;
-      if(!ContactsPlugin) return;
-      let perm = await ContactsPlugin.checkPermissions();
-      if(perm.contacts !== 'granted'){
-        perm = await ContactsPlugin.requestPermissions();
-      }
-      if(perm.contacts === 'granted' && typeof ensurePhoneContactsLoaded === 'function'){
-        ensurePhoneContactsLoaded(false);
-      }
-    } catch(e){}
-  }, 800);
-});
+
 </script>
 <script>
 // === AUTO-PULL & REFRESH UI WHEN USER IS ALREADY LOGGED IN ===
@@ -8273,7 +8451,7 @@ window.addEventListener('DOMContentLoaded', function(){
           entries: mergeListsById(prev.entries, curState.entries),
           packetSales: mergeListsById(prev.packetSales, curState.packetSales),
           variants: mergeListsById(prev.variants, curState.variants),
-          payments: Object.assign({}, prev.payments || {}, curState.payments || {}),
+          payments: (curState.payments && typeof curState.payments === 'object') ? curState.payments : (prev.payments || {}),
           paymentHistory: mergeListsById(prev.paymentHistory, curState.paymentHistory),
           customerHolidays: mergeListsById(prev.customerHolidays, curState.customerHolidays),
           updatedAt: Date.now()
@@ -8926,6 +9104,35 @@ window.addEventListener('DOMContentLoaded', function(){
   } else {
     setTimeout(checkPlayStoreUpdate, 2500);
   }
+})();
+</script>
+<script>
+(function(){
+  function forceSyncReceivedDisplays(){
+    try {
+      const pObj = (typeof payments === 'object' && payments) ? payments : (window.payments || {});
+      let totRec = 0;
+      Object.keys(pObj).forEach(k => {
+        const v = Number(pObj[k] || 0);
+        if(v > 0) totRec += v;
+      });
+      const elDash = document.getElementById('curMonthReceived');
+      if(elDash) elDash.textContent = (typeof inr2 === 'function') ? inr2(totRec) : ('₹' + totRec.toFixed(2));
+      const elRep = document.getElementById('repPaid');
+      if(elRep) elRep.textContent = (typeof inr === 'function') ? inr(totRec) : ('₹' + Math.round(totRec));
+    } catch(e){}
+  }
+  const _u = window.updateMonthSalesCards;
+  window.updateMonthSalesCards = function(){
+    if(typeof _u === 'function') _u.apply(this, arguments);
+    forceSyncReceivedDisplays();
+  };
+  const _r = window.renderReports;
+  window.renderReports = function(){
+    if(typeof _r === 'function') _r.apply(this, arguments);
+    forceSyncReceivedDisplays();
+  };
+  setInterval(forceSyncReceivedDisplays, 1200);
 })();
 </script>
 </body></html>
